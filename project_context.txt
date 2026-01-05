@@ -1,0 +1,3813 @@
+==================================================
+📂 PROJECT STRUCTURE (Root: mmoediffusion)
+==================================================
+├── mmoediffusion/
+    └── check.py
+    └── check_structure.py
+    └── predict.py
+    └── train.py
+    ├── configs/
+    ├── datasets/
+        └── dataset.py
+        └── generic_csv.py
+    ├── network/
+        └── cnn.py
+        └── fourier.py
+        └── lstm.py
+        └── mlp.py
+        └── moe.py
+        └── resnet.py
+        └── tcn.py
+        └── transformer.py
+        └── u_net.py
+    ├── utils/
+        └── metrics.py
+        └── scheduler.py
+        └── selector.py
+        └── visualizer.py
+
+
+==================================================
+📄 FILE CONTENTS
+==================================================
+
+
+==================== START OF FILE: check.py ====================
+import os
+
+# === 配置区域 ===
+# 输出文件名
+OUTPUT_FILE = "project_context.txt"
+
+# 需要读取的文件后缀 (只读取代码和配置，不读数据)
+ALLOWED_EXTENSIONS = {'.py', '.json', '.yaml', '.sh', '.md'}
+
+# 需要忽略的文件夹 (防止读取大量无关数据)
+IGNORE_DIRS = {
+    '__pycache__', '.git', '.idea', '.vscode', 
+    'results',      # 忽略训练结果图和权重
+    'csv_data',     # 忽略巨大的数据文件
+    'data', 
+    'checkpoints'
+}
+
+# 需要忽略的具体文件
+IGNORE_FILES = {
+    'project_context.txt', # 别把自己读进去了
+    'pack_project.py',     # 别读脚本自己
+    'make_clean_data.py'   # 刚才的一次性脚本也可以不读
+}
+
+def pack_project():
+    root_dir = os.getcwd()
+    print(f"📦 开始扫描项目: {root_dir}")
+    
+    with open(OUTPUT_FILE, 'w', encoding='utf-8') as outfile:
+        # 1. 先写入项目结构树
+        outfile.write("="*50 + "\n")
+        outfile.write(f"📂 PROJECT STRUCTURE (Root: {os.path.basename(root_dir)})\n")
+        outfile.write("="*50 + "\n")
+        
+        for root, dirs, files in os.walk(root_dir):
+            # 过滤忽略的文件夹
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+            
+            level = root.replace(root_dir, '').count(os.sep)
+            indent = ' ' * 4 * (level)
+            outfile.write(f"{indent}├── {os.path.basename(root)}/\n")
+            subindent = ' ' * 4 * (level + 1)
+            for f in files:
+                if f not in IGNORE_FILES and not f.endswith('.pyc'):
+                    outfile.write(f"{subindent}└── {f}\n")
+        
+        outfile.write("\n\n" + "="*50 + "\n")
+        outfile.write("📄 FILE CONTENTS\n")
+        outfile.write("="*50 + "\n\n")
+
+        # 2. 遍历读取文件内容
+        file_count = 0
+        for root, dirs, files in os.walk(root_dir):
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+            
+            for file in files:
+                if file in IGNORE_FILES: continue
+                
+                # 检查后缀
+                _, ext = os.path.splitext(file)
+                if ext.lower() not in ALLOWED_EXTENSIONS: continue
+
+                file_path = os.path.join(root, file)
+                rel_path = os.path.relpath(file_path, root_dir)
+                
+                try:
+                    with open(file_path, 'r', encoding='utf-8') as f:
+                        content = f.read()
+                        
+                    # 写入分隔符和文件名，方便 AI 识别
+                    outfile.write(f"\n{'='*20} START OF FILE: {rel_path} {'='*20}\n")
+                    outfile.write(content)
+                    outfile.write(f"\n{'='*20} END OF FILE: {rel_path} {'='*20}\n")
+                    file_count += 1
+                    print(f"   + 已添加: {rel_path}")
+                    
+                except Exception as e:
+                    print(f"   ! 读取失败 (跳过): {rel_path} - {e}")
+
+    print("-" * 40)
+    print(f"✅ 打包完成！共处理 {file_count} 个文件。")
+    print(f"👉 请将生成的 [{OUTPUT_FILE}] 发送给 AI。")
+    print("-" * 40)
+
+if __name__ == '__main__':
+    pack_project()
+==================== END OF FILE: check.py ====================
+
+==================== START OF FILE: check_structure.py ====================
+import os
+from pathlib import Path
+
+# =================配置区域=================
+# 这里列出你想忽略的文件夹或文件，让输出更清爽
+IGNORE_LIST = {
+    '.git', '__pycache__', '.idea', '.vscode', 'venv', 'env', 
+    '.DS_Store', 'results', 'wandb'
+}
+# =========================================
+
+def print_tree(dir_path: Path, prefix: str = ''):
+    """
+    递归打印目录树结构
+    """
+    # 1. 获取当前目录下的所有内容
+    try:
+        # 过滤掉忽略列表里的，并按名称排序
+        contents = [
+            x for x in dir_path.iterdir() 
+            if x.name not in IGNORE_LIST and not x.name.startswith('.')
+        ]
+        contents.sort(key=lambda x: (x.is_file(), x.name)) # 文件夹排前面，文件排后面
+    except PermissionError:
+        print(f"{prefix}[Permission Denied]")
+        return
+
+    # 2. 遍历打印
+    pointers = [('├── ', '│   '), ('└── ', '    ')]
+    
+    for i, path in enumerate(contents):
+        is_last = (i == len(contents) - 1)
+        pointer, extension = pointers[is_last]
+        
+        # 打印当前节点
+        print(f"{prefix}{pointer}{path.name}")
+        
+        # 如果是文件夹，递归进入
+        if path.is_dir():
+            print_tree(path, prefix + extension)
+
+def main():
+    # 获取当前脚本所在的目录
+    root_dir = Path('.')
+    
+    print(f"\n📁 项目结构扫描: {root_dir.resolve().name}")
+    print("=" * 40)
+    print(".")
+    
+    # 开始打印
+    print_tree(root_dir)
+    
+    print("=" * 40)
+    print("✅ 扫描完成。")
+
+if __name__ == "__main__":
+    main()
+==================== END OF FILE: check_structure.py ====================
+
+==================== START OF FILE: predict.py ====================
+import os
+import json
+import joblib
+import inspect
+import importlib
+import pkgutil
+import numpy as np
+import torch
+import matplotlib.pyplot as plt
+from sklearn.metrics import mean_squared_error, mean_absolute_error
+
+from utils.scheduler import DDPMScheduler
+from datasets.generic_csv import GenericCSVDataset
+from network.moe import MoEDiffuser  # MoE wrapper
+
+
+# =========================================================
+# 0) 小工具：shape 统一
+# =========================================================
+def _to_numpy(x):
+    if isinstance(x, torch.Tensor):
+        return x.detach().cpu().numpy()
+    return np.asarray(x)
+
+
+def _ensure_lc_from_cl(x_cl, name="x"):
+    """
+    你的 Dataset 输出是 [C,L] (channels_first=True)，这里统一转成 [L,C]
+    也兼容 [L,C]
+    """
+    x = _to_numpy(x_cl)
+    if x.ndim == 1:
+        return x.reshape(-1, 1)
+
+    if x.ndim != 2:
+        raise RuntimeError(f"{name} expects 2D, got {x.shape}")
+
+    # 如果是 [C,L]，转成 [L,C]
+    # 经验判断：C 通常远小于 L
+    if x.shape[0] <= 64 and x.shape[1] > x.shape[0]:
+        return x.T
+    return x
+
+
+def _bcl_to_lc(x_bcl, name="x_bcl"):
+    """
+    [B,C,L] -> [L,C] pick B=0
+    """
+    x = _to_numpy(x_bcl)
+    if x.ndim != 3:
+        raise RuntimeError(f"{name} expects [B,C,L], got {x.shape}")
+    return x[0].transpose(1, 0)
+
+
+def _infer_target_indices(feature_cols, target_cols):
+    if not feature_cols or not target_cols:
+        return None
+    idx = []
+    f2i = {c: i for i, c in enumerate(feature_cols)}
+    for tc in target_cols:
+        if tc in f2i:
+            idx.append(int(f2i[tc]))
+    return idx if len(idx) > 0 else None
+
+
+# =========================================================
+# 1) 自动发现：和 train.py 同一套逻辑
+# =========================================================
+def load_all_models_from_network():
+    models = {}
+    package_path = "network"
+
+    for _, name, _ in pkgutil.iter_modules([package_path]):
+        if name == "moe":
+            continue
+        module_name = f"{package_path}.{name}"
+        try:
+            module = importlib.import_module(module_name)
+            for attr_name, obj in inspect.getmembers(module):
+                if inspect.isclass(obj) and issubclass(obj, torch.nn.Module):
+                    if "Diffuser" in attr_name and obj is not torch.nn.Module:
+                        models[attr_name] = obj
+        except Exception as e:
+            print(f"⚠️ 无法加载模块 {name}: {e}")
+
+    return models
+
+
+MODEL_REGISTRY = load_all_models_from_network()
+print(f"🤖 [Predict] Auto-Discovery 检测到模型: {list(MODEL_REGISTRY.keys())}")
+
+
+def instantiate_model(ModelClass, seq_len: int, num_channels: int, device: torch.device):
+    """兼容不同专家构造函数参数命名"""
+    sig = inspect.signature(ModelClass.__init__)
+    params = sig.parameters
+
+    kwargs = {}
+
+    if "seq_length" in params:
+        kwargs["seq_length"] = int(seq_len)
+    elif "seq_len" in params:
+        kwargs["seq_len"] = int(seq_len)
+
+    if "input_channels" in params:
+        kwargs["input_channels"] = int(num_channels)
+    elif "num_channels" in params:
+        kwargs["num_channels"] = int(num_channels)
+    elif "in_channels" in params:
+        kwargs["in_channels"] = int(num_channels)
+
+    return ModelClass(**kwargs).to(device)
+
+
+def build_dataset_with_train_assets(
+    seq_len,
+    csv_path,
+    mode,
+    scaler=None,
+    feature_cols=None,
+    target_cols=None,
+    time_col=None,
+    channels_first=True,
+    add_time_features=True,
+    add_cyc_features=True,
+):
+    """
+    尽量复现 train.py 的 Dataset 构建方式，确保通道一致
+    """
+    sig = inspect.signature(GenericCSVDataset.__init__)
+    params = sig.parameters
+
+    kwargs = {
+        "seq_len": int(seq_len),
+        "csv_file_path": csv_path,
+        "mode": mode,
+    }
+
+    # 和 train.py 对齐的 extra kwargs
+    if "channels_first" in params:
+        kwargs["channels_first"] = bool(channels_first)
+    if "add_time_features" in params:
+        kwargs["add_time_features"] = bool(add_time_features)
+    if "add_cyc_features" in params:
+        kwargs["add_cyc_features"] = bool(add_cyc_features)
+    if time_col is not None and "time_col" in params:
+        kwargs["time_col"] = time_col
+
+    # 训练资产复用
+    if scaler is not None and "scaler" in params:
+        kwargs["scaler"] = scaler
+    if feature_cols is not None and "feature_cols" in params:
+        kwargs["feature_cols"] = feature_cols
+    if target_cols is not None and "target_cols" in params:
+        kwargs["target_cols"] = target_cols
+
+    ds = GenericCSVDataset(**kwargs)
+
+    # 兜底提示
+    if scaler is not None and "scaler" not in params:
+        print("⚠️ [Predict] 你的 GenericCSVDataset 不支持 __init__ 传入 scaler，"
+              "可能导致 normalized_data 不会按训练 scaler 重算。")
+        print("   ✅ 建议：给 GenericCSVDataset 加 __init__(..., scaler=None, feature_cols=None, target_cols=None)，"
+              "若 scaler 传入则跳过 fit，直接 transform。")
+
+    return ds
+
+
+# =========================================================
+# 2) 评估指标：只对 target 通道
+# =========================================================
+def compute_metrics(true_lc: np.ndarray, pred_lc: np.ndarray, target_idx=None):
+    """
+    true_lc/pred_lc: (L, C)
+    target_idx: list[int] or None -> None means all channels
+    """
+    true_lc = np.asarray(true_lc)
+    pred_lc = np.asarray(pred_lc)
+
+    if true_lc.ndim == 1:
+        true_lc = true_lc.reshape(-1, 1)
+    if pred_lc.ndim == 1:
+        pred_lc = pred_lc.reshape(-1, 1)
+
+    if target_idx is not None and len(target_idx) > 0:
+        true_eval = true_lc[:, target_idx]
+        pred_eval = pred_lc[:, target_idx]
+    else:
+        true_eval = true_lc
+        pred_eval = pred_lc
+
+    mae = mean_absolute_error(true_eval.reshape(-1), pred_eval.reshape(-1))
+    rmse = np.sqrt(mean_squared_error(true_eval.reshape(-1), pred_eval.reshape(-1)))
+
+    # per-channel（针对 eval 的通道集合）
+    C = true_eval.shape[1]
+    per_mae, per_rmse = [], []
+    for c in range(C):
+        per_mae.append(mean_absolute_error(true_eval[:, c], pred_eval[:, c]))
+        per_rmse.append(np.sqrt(mean_squared_error(true_eval[:, c], pred_eval[:, c])))
+
+    return mae, rmse, per_mae, per_rmse
+
+
+# =========================================================
+# 3) 主推理函数
+# =========================================================
+def predict(experiment_folder):
+    DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    # -------- 1) config --------
+    config_path = os.path.join(experiment_folder, "config.json")
+    if not os.path.exists(config_path):
+        print(f"❌ 找不到配置文件: {config_path}")
+        return
+    with open(config_path, "r") as f:
+        config = json.load(f)
+
+    seq_len = int(config["seq_len"])
+    model_name = config["model"]
+    csv_path = config.get("csv_path", None)
+
+    print(f"📂 已加载实验配置: {experiment_folder}")
+    print(f"   Model={model_name} | seq_len={seq_len}")
+
+    # -------- 2) scaler / feature_cols / target_cols --------
+    scaler_path = os.path.join(experiment_folder, "scaler.pkl")
+    if not os.path.exists(scaler_path):
+        print("❌ 找不到 scaler.pkl，无法还原数据尺度。")
+        return
+    scaler = joblib.load(scaler_path)
+
+    feature_cols = None
+    feature_cols_path = os.path.join(experiment_folder, "feature_cols.json")
+    if os.path.exists(feature_cols_path):
+        with open(feature_cols_path, "r") as f:
+            feature_cols = json.load(f)
+
+    target_cols = None
+    target_cols_path = os.path.join(experiment_folder, "target_cols.json")
+    if os.path.exists(target_cols_path):
+        with open(target_cols_path, "r") as f:
+            target_cols = json.load(f)
+
+    # 推断 target_indices（任务集合）
+    inferred_target_indices = _infer_target_indices(feature_cols, target_cols)
+    if inferred_target_indices is not None:
+        print(f"🎯 [Predict] inferred target_indices={inferred_target_indices} (from target_cols.json)")
+    else:
+        print("⚠️ [Predict] 未能从 target_cols.json 推断 target_indices，将尝试从 dataset.target_indices 获取。")
+
+    # -------- 3) 构建 test dataset 获取 num_channels/target_indices --------
+    if not csv_path or not os.path.exists(csv_path):
+        print(f"⚠️ config.csv_path 不存在或已移动: {csv_path}")
+        print("   你仍可用模式 [2] 手动指定新 CSV 推理。")
+
+    test_dataset = None
+    if csv_path and os.path.exists(csv_path):
+        test_dataset = build_dataset_with_train_assets(
+            seq_len=seq_len,
+            csv_path=csv_path,
+            mode="test",
+            scaler=scaler,
+            feature_cols=feature_cols,
+            target_cols=target_cols,
+            time_col=getattr(config, "time_col", None) if isinstance(config, dict) else None,
+            channels_first=True,
+            add_time_features=True,
+            add_cyc_features=True,
+        )
+        if len(test_dataset) == 0:
+            print("⚠️ 测试集样本不足（len=0）")
+            test_dataset = None
+
+    # -------- 4) num_channels / target_indices 最终确定 --------
+    if test_dataset is not None:
+        NUM_CHANNELS = int(test_dataset.num_channels)
+        target_indices = getattr(test_dataset, "target_indices", None) or inferred_target_indices
+    else:
+        if feature_cols is not None:
+            NUM_CHANNELS = len(feature_cols)
+        else:
+            print("❌ 无法确定 num_channels：没有可用 test_dataset，且没有 feature_cols.json。")
+            print("   解决：1) 保证 config.csv_path 指向原训练 CSV；或 2) 在 results 下保存 feature_cols.json。")
+            return
+        target_indices = inferred_target_indices
+
+    # 如果还没有 target_indices，就默认所有通道（不推荐，但能跑）
+    if not target_indices:
+        target_indices = list(range(NUM_CHANNELS))
+        print("⚠️ [Predict] target_indices 为空，已降级为全部通道作为任务（不推荐）。")
+
+    print(f"✅ Channels(C)={NUM_CHANNELS} | Tasks(T)={len(target_indices)}")
+
+    # -------- 5) 构建模型（单模型 / MoE）--------
+    used_experts = config.get("moe_experts", None)  # 训练时建议写入这个字段
+
+    def build_model(num_channels: int):
+        if model_name == "MoEDiffuser":
+            if used_experts is None:
+                print("⚠️ config.json 没有 moe_experts 字段，无法保证专家顺序一致。")
+                print("   临时策略：按当前 registry 顺序全量组装（可能无法加载权重）。")
+                expert_class_names = list(MODEL_REGISTRY.keys())
+            else:
+                expert_class_names = used_experts
+
+            expert_instances = []
+            for n in expert_class_names:
+                if n not in MODEL_REGISTRY:
+                    raise RuntimeError(f"❌ MoE expert '{n}' 不在 MODEL_REGISTRY，无法重建。")
+                expert_instances.append(instantiate_model(MODEL_REGISTRY[n], seq_len, num_channels, DEVICE))
+
+            return MoEDiffuser(
+                expert_instances=expert_instances,
+                seq_length=seq_len,
+                num_channels=num_channels,
+                device=DEVICE,
+                target_indices=target_indices,   # ✅ 关键：传入任务通道
+            ).to(DEVICE)
+
+        # 单模型
+        if model_name not in MODEL_REGISTRY:
+            raise ValueError(f"❌ 未知模型: {model_name}（不在 registry）")
+        return instantiate_model(MODEL_REGISTRY[model_name], seq_len, num_channels, DEVICE)
+
+    model = build_model(NUM_CHANNELS)
+
+    weights_path = os.path.join(experiment_folder, "model_weights.pth")
+    if not os.path.exists(weights_path):
+        print("❌ 找不到模型权重: model_weights.pth")
+        return
+
+    state = torch.load(weights_path, map_location=DEVICE)
+    model.load_state_dict(state)
+    model.eval()
+
+    scheduler = DDPMScheduler(num_timesteps=1000, device=DEVICE)
+
+    # =========================================================
+    # 交互菜单
+    # =========================================================
+    while True:
+        print("\n" + "=" * 60)
+        print(f" 🚀 推理模式 | Model={model_name} | C={NUM_CHANNELS} | T={len(target_indices)} | Seq={seq_len}")
+        print("=" * 60)
+        print(" [1] 🏆 在测试集上评估 (Test Set Evaluation)")
+        print(" [2] 🔮 预测新的 CSV 文件 (Predict New File)")
+        print(" [q] 🚪 退出 (Quit)")
+
+        choice = input("\n👉 请选择模式: ").strip().lower()
+        if choice == "q":
+            break
+
+        # ------------------ 模式 1：test evaluation ------------------
+        if choice == "1":
+            if test_dataset is None:
+                print("❌ 当前没有可用测试集（config.csv_path 不存在或 test_dataset 构建失败）")
+                continue
+
+            num_samples = min(len(test_dataset), 50)
+            print(f"📊 测试集样本数: {len(test_dataset)}，评估前 {num_samples} 条（只算任务通道）...")
+
+            maes, rmses = [], []
+            per_mae_acc = None
+            per_rmse_acc = None
+
+            for i in range(num_samples):
+                past_cl, true_future_cl = test_dataset[i]          # [C,L]
+                past_bcl = past_cl.unsqueeze(0).to(DEVICE)          # [1,C,L]
+
+                with torch.no_grad():
+                    pred_bcl = scheduler.sample(model, past_bcl, seq_len)  # [1,C,L]
+
+                # 统一转 [L,C]
+                true_lc = _ensure_lc_from_cl(true_future_cl, "true_future")   # [L,C]
+                pred_lc = _bcl_to_lc(pred_bcl, "pred_bcl")                    # [L,C]
+
+                # inverse to raw（这里期望 dataset.inverse_transform 输入 [L,C]）
+                if hasattr(test_dataset, "inverse_transform"):
+                    true_raw = test_dataset.inverse_transform(true_lc)   # [L,C]
+                    pred_raw = test_dataset.inverse_transform(pred_lc)   # [L,C]
+                else:
+                    true_raw, pred_raw = true_lc, pred_lc
+
+                mae, rmse, per_mae, per_rmse = compute_metrics(true_raw, pred_raw, target_idx=target_indices)
+                maes.append(mae)
+                rmses.append(rmse)
+
+                if per_mae_acc is None:
+                    per_mae_acc = np.zeros(len(per_mae), dtype=float)
+                    per_rmse_acc = np.zeros(len(per_rmse), dtype=float)
+                per_mae_acc += np.array(per_mae)
+                per_rmse_acc += np.array(per_rmse)
+
+                if i % 10 == 0:
+                    print(f"   Sample {i}: MAE={mae:.4f} RMSE={rmse:.4f}")
+
+            print("\n" + "-" * 40)
+            print(f"✅ 测试集评估报告 (Top {num_samples}) - 仅任务通道")
+            print(f"   Overall MAE : {np.mean(maes):.4f}")
+            print(f"   Overall RMSE: {np.mean(rmses):.4f}")
+
+            per_mae_mean = per_mae_acc / num_samples
+            per_rmse_mean = per_rmse_acc / num_samples
+            print("   Per-Task-Channel MAE :", np.round(per_mae_mean, 4).tolist())
+            print("   Per-Task-Channel RMSE:", np.round(per_rmse_mean, 4).tolist())
+            print("-" * 40)
+
+        # ------------------ 模式 2：predict new csv ------------------
+        elif choice == "2":
+            new_csv = input("📂 请输入 CSV 文件路径: ").strip().strip('"')
+            if not os.path.exists(new_csv):
+                print("❌ 文件不存在。")
+                continue
+
+            try:
+                tmp_ds = build_dataset_with_train_assets(
+                    seq_len=seq_len,
+                    csv_path=new_csv,
+                    mode="test",
+                    scaler=scaler,
+                    feature_cols=feature_cols,
+                    target_cols=target_cols,
+                    channels_first=True,
+                    add_time_features=True,
+                    add_cyc_features=True,
+                )
+                if len(tmp_ds) == 0:
+                    print("⚠️ 文件有效样本不足（len=0）")
+                    continue
+
+                past_cl, _ = tmp_ds[len(tmp_ds) - 1]        # [C,L]
+                past_bcl = past_cl.unsqueeze(0).to(DEVICE)  # [1,C,L]
+
+                with torch.no_grad():
+                    pred_bcl = scheduler.sample(model, past_bcl, seq_len)  # [1,C,L]
+
+                # 统一 [L,C]
+                past_lc = _ensure_lc_from_cl(past_cl, "past")    # [L,C]
+                pred_lc = _bcl_to_lc(pred_bcl, "pred_bcl")       # [L,C]
+
+                if hasattr(tmp_ds, "inverse_transform"):
+                    past_raw = tmp_ds.inverse_transform(past_lc)  # [L,C]
+                    pred_raw = tmp_ds.inverse_transform(pred_lc)  # [L,C]
+                else:
+                    past_raw, pred_raw = past_lc, pred_lc
+
+                # 默认画“最后一个任务通道”
+                # target_indices 是在训练实验中定义的任务通道索引（相对 feature_cols 的 index）
+                # 这里画其中最后一个：比如 OT
+                draw_ch = target_indices[-1] if target_indices else (pred_raw.shape[1] - 1)
+
+                hist = np.asarray(past_raw)[:, draw_ch]
+                fut = np.asarray(pred_raw)[:, draw_ch]
+
+                plt.figure(figsize=(10, 5))
+                plt.plot(range(seq_len), hist, label="History", linewidth=2)
+                plt.plot(range(seq_len, 2 * seq_len), fut, label="Forecast", linestyle="--", linewidth=2)
+                plt.title(f"Forecast: {os.path.basename(new_csv)} | draw_channel={draw_ch}")
+                plt.legend()
+                plt.grid(True, alpha=0.3)
+
+                save_img = os.path.join(experiment_folder, "latest_forecast.png")
+                plt.savefig(save_img)
+                plt.close()
+                print(f"📉 预测图已保存: {save_img}")
+
+            except Exception as e:
+                print(f"❌ 推理出错: {e}")
+                import traceback
+                traceback.print_exc()
+
+        else:
+            print("⚠️ 无效选择。")
+
+
+if __name__ == "__main__":
+    results_dir = "results"
+    if not os.path.exists(results_dir):
+        print(f"❌ 找不到 {results_dir}，请先训练。")
+        raise SystemExit
+
+    experiments = sorted([d for d in os.listdir(results_dir) if os.path.isdir(os.path.join(results_dir, d))])
+    if not experiments:
+        print("❌ results 下没有实验记录。")
+        raise SystemExit
+
+    print(f"\n🔎 发现 {len(experiments)} 个实验记录:")
+    for i, exp in enumerate(experiments):
+        print(f" [{i+1}] {exp}")
+
+    idx_str = input("\n👉 请输入实验序号 (ID): ").strip()
+    try:
+        idx = int(idx_str) - 1
+    except ValueError:
+        print("❌ 输入无效。")
+        raise SystemExit
+
+    if not (0 <= idx < len(experiments)):
+        print("❌ ID 越界。")
+        raise SystemExit
+
+    target_exp = os.path.join(results_dir, experiments[idx])
+    predict(target_exp)
+
+==================== END OF FILE: predict.py ====================
+
+==================== START OF FILE: train.py ====================
+import torch
+import torch.nn.functional as F
+from torch.utils.data import DataLoader, random_split
+import os
+import datetime
+import json
+import joblib
+import argparse
+import numpy as np
+import pkgutil
+import importlib
+import inspect
+import datasets.generic_csv
+
+# 强制重新加载，防止 IDE 缓存
+importlib.reload(datasets.generic_csv)
+print("🛠️ 当前加载的 Dataset 文件路径:", datasets.generic_csv.__file__)
+
+# === 1. 导入工具模块 ===
+from utils.scheduler import DDPMScheduler
+from utils.visualizer import save_prediction_plot
+from utils.metrics import MetricsCalculator
+from utils.selector import select_csv_file
+
+# === 2. 导入数据集类 ===
+from datasets.generic_csv import GenericCSVDataset
+try:
+    from datasets.dataset import SineWaveDataset
+except ImportError:
+    SineWaveDataset = None
+
+# === 3. 核心 MoE 包装器 ===
+from network.moe import MoEDiffuser
+
+
+# =======================================================
+# 🔥 自动模型发现系统 (Auto-Discovery)
+# =======================================================
+def load_all_models_from_network():
+    """自动扫描 network/ 文件夹，加载所有 Diffuser 结尾的模型类"""
+    models = {}
+    package_path = "network"
+
+    for _, name, _ in pkgutil.iter_modules([package_path]):
+        if name == "moe":
+            continue  # 跳过 MoE 本身，它由 wrapper 处理
+
+        module_name = f"{package_path}.{name}"
+        try:
+            module = importlib.import_module(module_name)
+            for attr_name, obj in inspect.getmembers(module):
+                if inspect.isclass(obj) and issubclass(obj, torch.nn.Module):
+                    if "Diffuser" in attr_name and obj is not torch.nn.Module:
+                        models[attr_name] = obj
+        except Exception as e:
+            print(f"⚠️ 无法加载模块 {name}: {e}")
+
+    return models
+
+
+MODEL_REGISTRY = load_all_models_from_network()
+print(f"🤖 [Auto-Discovery] 系统已就绪，检测到模型: {list(MODEL_REGISTRY.keys())}")
+
+
+# =======================================================
+# ✅ 小工具：鲁棒实例化（兼容不同专家参数命名）
+# =======================================================
+def instantiate_model(ModelClass, seq_len: int, num_channels: int, device: torch.device):
+    """
+    尝试兼容不同专家构造函数参数命名:
+      - seq_length / seq_len
+      - input_channels / num_channels / in_channels
+    """
+    sig = inspect.signature(ModelClass.__init__)
+    params = sig.parameters
+
+    kwargs = {}
+
+    # seq length
+    if "seq_length" in params:
+        kwargs["seq_length"] = int(seq_len)
+    elif "seq_len" in params:
+        kwargs["seq_len"] = int(seq_len)
+
+    # channels
+    if "input_channels" in params:
+        kwargs["input_channels"] = int(num_channels)
+    elif "num_channels" in params:
+        kwargs["num_channels"] = int(num_channels)
+    elif "in_channels" in params:
+        kwargs["in_channels"] = int(num_channels)
+
+    return ModelClass(**kwargs).to(device)
+
+
+def _expert_smoke_test(expert: torch.nn.Module, C: int, L: int, device: torch.device):
+    """MoE 组装时的最小可用性检测：forward(x,t,past) 可跑且输出 shape==输入"""
+    expert.eval()
+    with torch.no_grad():
+        x = torch.randn(2, C, L, device=device)
+        past = torch.randn(2, C, L, device=device)
+        t = torch.randint(0, 1000, (2,), device=device).long()
+        y = expert(x, t, past)
+
+    if not isinstance(y, torch.Tensor):
+        raise TypeError("expert output is not a Tensor")
+    if y.shape != x.shape:
+        raise ValueError(f"expert output shape {tuple(y.shape)} != expected {tuple(x.shape)}")
+    expert.train()
+
+
+# =======================================================
+# ✅ Dataset Builder：复用 train_ds 的 scaler/feature_cols/target_cols/time_col
+# =======================================================
+def build_dataset(DatasetClass, seq_len, csv_path, mode, train_ds=None, **extra_kwargs):
+    """
+    目标：
+    - train: 自动决定 feature_cols/target_cols/scaler
+    - val/test: 复用 train 的 scaler/feature_cols/target_cols/time_col，保证一致
+    - DatasetClass 不支持的参数自动忽略
+    """
+    sig = inspect.signature(DatasetClass.__init__)
+    params = sig.parameters
+
+    kwargs = {}
+
+    if "seq_len" in params:
+        kwargs["seq_len"] = int(seq_len)
+    if "csv_file_path" in params:
+        kwargs["csv_file_path"] = csv_path
+    if "mode" in params:
+        kwargs["mode"] = mode
+
+    # 额外参数：channels_first/add_time_features/add_cyc_features/time_col...
+    for k, v in extra_kwargs.items():
+        if k in params:
+            kwargs[k] = v
+
+    # ✅ 复用 train_ds 的一致性字段
+    if train_ds is not None:
+        if "scaler" in params and hasattr(train_ds, "scaler"):
+            kwargs["scaler"] = train_ds.scaler
+        if "feature_cols" in params and hasattr(train_ds, "feature_cols"):
+            kwargs["feature_cols"] = train_ds.feature_cols
+        if "target_cols" in params and hasattr(train_ds, "target_cols"):
+            kwargs["target_cols"] = train_ds.target_cols
+        if "time_col" in params and hasattr(train_ds, "time_col") and train_ds.time_col is not None:
+            kwargs["time_col"] = train_ds.time_col
+
+    return DatasetClass(**kwargs)
+
+
+# =======================================================
+# 工厂：获取模型实例
+# =======================================================
+def get_model_instance(config, num_channels, device, target_indices=None):
+    """智能工厂函数：支持 单模型 和 异构MoE"""
+    model_name = config["model"]
+    seq_len = int(config["seq_len"])
+
+    if model_name == "MoEDiffuser":
+        print(f"\n⚡ [MoE Assembly] 正在组装所有可用专家 (带兼容性检测)...")
+        expert_instances = []
+
+        for name, ModelClass in MODEL_REGISTRY.items():
+            print(f"   -> 尝试添加专家组件: {name}")
+            try:
+                instance = instantiate_model(ModelClass, seq_len=seq_len, num_channels=num_channels, device=device)
+                _expert_smoke_test(instance, C=num_channels, L=seq_len, device=device)
+                expert_instances.append(instance)
+                print(f"      ✅ 通过: {name}")
+            except Exception as e:
+                print(f"      ⚠️ 跳过: {name}（不兼容）: {e}")
+
+        if len(expert_instances) == 0:
+            raise RuntimeError("❌ 没有任何可用专家（全部不兼容），无法启动 MoE。")
+
+        # ✅ 关键：把 target_indices 传给 MoEDiffuser，让 T=任务数（每个目标变量一个 gate）
+        return MoEDiffuser(
+            expert_instances=expert_instances,
+            seq_length=seq_len,
+            num_channels=num_channels,
+            device=device,
+            target_indices=target_indices,
+        ).to(device)
+
+    if model_name not in MODEL_REGISTRY:
+        raise ValueError(f"❌ 未知模型: {model_name}")
+
+    ModelClass = MODEL_REGISTRY[model_name]
+    return instantiate_model(ModelClass, seq_len=seq_len, num_channels=num_channels, device=device)
+
+
+# =======================================================
+# ✅ 评估相关：shape 工具函数（关键修复：不再 squeeze）
+# =======================================================
+def _to_numpy(x):
+    if isinstance(x, torch.Tensor):
+        return x.detach().cpu().numpy()
+    return np.asarray(x)
+
+
+def _bcl_to_lc(x_bcl):
+    """x_bcl: [B,C,L] -> [L,C]（取 B=0）"""
+    x_bcl = _to_numpy(x_bcl)
+    if x_bcl.ndim != 3:
+        raise RuntimeError(f"_bcl_to_lc expects [B,C,L], got {x_bcl.shape}")
+    return x_bcl[0].transpose(1, 0)  # [L,C]
+
+
+# =======================================================
+# main
+# =======================================================
+def main():
+    config = {
+        "seq_len": 50,
+        "batch_size": 32,
+        "epochs": 50,
+        "phase1_epochs": 20,
+        "phase2_epochs": 30,
+        "lr": 1e-3,
+        "device": "cuda" if torch.cuda.is_available() else "cpu",
+        "csv_path": None,
+        "model": None,
+    }
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=str, default=None)
+    parser.add_argument("--csv_path", type=str, default=None)
+    parser.add_argument("--model", type=str, default=None)
+    args = parser.parse_args()
+
+    if args.config and os.path.exists(args.config):
+        with open(args.config, "r") as f:
+            config.update(json.load(f))
+    if args.csv_path:
+        config["csv_path"] = args.csv_path
+    if args.model:
+        config["model"] = args.model
+
+    DEVICE = torch.device(config["device"])
+    SEQ_LEN = int(config["seq_len"])
+    BATCH_SIZE = int(config["batch_size"])
+
+    # =======================================================
+    # 2. 交互式选择
+    # =======================================================
+    DatasetClass = GenericCSVDataset
+
+    if config["csv_path"] is None:
+        print("\n👇 [交互模式] 请选择数据来源:")
+        print(" [1] 读取 CSV 文件 (GenericCSVDataset)")
+        if SineWaveDataset:
+            print(" [2] 生成正弦波模拟数据 (SineWaveDataset - 调试用)")
+
+        data_choice = input("👉 请输入序号: ").strip()
+
+        if data_choice == "1":
+            print("   (正在打开文件选择器...)")
+            csv_path = select_csv_file("csv_data")
+            if not csv_path:
+                print("❌ 未选择文件，程序退出。")
+                return
+            config["csv_path"] = csv_path
+            DatasetClass = GenericCSVDataset
+
+        elif data_choice == "2" and SineWaveDataset:
+            print("✅ 已选择: 正弦波模拟数据")
+            config["csv_path"] = "SineWave_Sim"
+            DatasetClass = SineWaveDataset
+
+        else:
+            print("⚠️ 无效选择，默认使用 CSV")
+            config["csv_path"] = select_csv_file("csv_data")
+            DatasetClass = GenericCSVDataset
+    else:
+        if config["csv_path"] == "SineWave_Sim" and SineWaveDataset:
+            DatasetClass = SineWaveDataset
+
+    # B. 选择模型架构
+    if config["model"] is None:
+        print("\n👇 [交互模式] 请选择模型架构:")
+        model_names = list(MODEL_REGISTRY.keys())
+
+        for i, name in enumerate(model_names):
+            print(f" [{i+1}] {name}")
+
+        moe_idx = len(model_names) + 1
+        print(f" [{moe_idx}] MoEDiffuser (全专家集成 + MILE竞择)")
+
+        try:
+            choice = int(input("👉 请输入序号: ").strip())
+            if choice == moe_idx:
+                config["model"] = "MoEDiffuser"
+            elif 1 <= choice <= len(model_names):
+                config["model"] = model_names[choice - 1]
+            else:
+                print("⚠️ 无效选择，默认使用第一个模型")
+                config["model"] = model_names[0]
+        except Exception:
+            config["model"] = model_names[0]
+
+    print(f"\n✅ 任务锁定: 数据=[{os.path.basename(config['csv_path'])}] | 模型=[{config['model']}]")
+
+    # =======================================================
+    # 3. 实验目录
+    # =======================================================
+    dataset_name = os.path.basename(config["csv_path"]).split(".")[0]
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_name = f"{config['model']}_{dataset_name}_{timestamp}"
+    experiment_dir = os.path.join("results", run_name)
+    os.makedirs(experiment_dir, exist_ok=True)
+
+    with open(os.path.join(experiment_dir, "config.json"), "w") as f:
+        json.dump(config, f, indent=4)
+
+    # =======================================================
+    # 4. 数据加载（val/test 复用 train 的 scaler/feature_cols/target_cols/time_col）
+    # =======================================================
+    print("\n>>> Loading Data...")
+    full_train_ds = build_dataset(
+        DatasetClass,
+        seq_len=SEQ_LEN,
+        csv_path=config["csv_path"],
+        mode="train",
+        channels_first=True,
+        add_time_features=True,
+        add_cyc_features=True,
+    )
+    val_ds = build_dataset(
+        DatasetClass,
+        seq_len=SEQ_LEN,
+        csv_path=config["csv_path"],
+        mode="val",
+        train_ds=full_train_ds,
+        channels_first=True,
+        add_time_features=True,
+        add_cyc_features=True,
+    )
+
+    NUM_CHANNELS = full_train_ds.num_channels
+    print(f"✅ 训练集变量数: {NUM_CHANNELS} (Shape: {full_train_ds[0][0].shape})")
+
+    if val_ds.num_channels != NUM_CHANNELS:
+        print(f"❌ 严重错误: 验证集变量数 ({val_ds.num_channels}) 与训练集 ({NUM_CHANNELS}) 不一致！")
+        raise ValueError("Channel Mismatch detected!")
+
+    print(f"✅ 验证集变量数: {val_ds.num_channels} (检查通过)")
+
+    # 保存 scaler/cols
+    if hasattr(full_train_ds, "scaler"):
+        joblib.dump(full_train_ds.scaler, os.path.join(experiment_dir, "scaler.pkl"))
+    if hasattr(full_train_ds, "feature_cols"):
+        with open(os.path.join(experiment_dir, "feature_cols.json"), "w") as f:
+            json.dump(full_train_ds.feature_cols, f, indent=2, ensure_ascii=False)
+    if hasattr(full_train_ds, "target_cols"):
+        with open(os.path.join(experiment_dir, "target_cols.json"), "w") as f:
+            json.dump(full_train_ds.target_cols, f, indent=2, ensure_ascii=False)
+
+    # =======================================================
+    # 5. 初始化模型 / 优化器 / 调度器
+    # =======================================================
+    target_indices = getattr(full_train_ds, "target_indices", None)
+    model = get_model_instance(config, NUM_CHANNELS, DEVICE, target_indices=target_indices)
+
+    optimizer = torch.optim.Adam(model.parameters(), lr=config["lr"])
+    scheduler = DDPMScheduler(num_timesteps=1000, device=DEVICE)
+
+    # =======================================================
+    # 6. 智能分流训练
+    # =======================================================
+    if config["model"] == "MoEDiffuser":
+        print("\n🚀 [Mode: MoE Stacking] 启动双阶段训练策略 (含 Log 回显)...")
+        train_moe_stacking(model, full_train_ds, val_ds, optimizer, scheduler, config, experiment_dir, DEVICE)
+    else:
+        print(f"\n🚀 [Mode: Standard] 启动标准训练流程 ({config['model']})...")
+        train_standard(model, full_train_ds, val_ds, optimizer, scheduler, config, experiment_dir, DEVICE)
+
+    print(f"\n🎉 训练结束! 结果已保存: {experiment_dir}")
+
+
+# =======================================================
+# 训练逻辑封装
+# =======================================================
+def log_moe_status(model, past_batch, epoch, prefix=""):
+    """实时打印专家权重（现在是按 task 打印）"""
+    model.eval()
+    with torch.no_grad():
+        if past_batch.dim() != 3:
+            raise RuntimeError(f"log_moe_status expects [B,C,L], got {past_batch.shape}")
+
+        # weights: [B,T,E]
+        _, weights = model(None, None, past_batch, return_weights=True)
+        avg_w = weights.mean(dim=(0, 1)).cpu().numpy()  # [E]
+
+    names = model.expert_names
+    info = " | ".join([f"{n[:5]}:{w:.3f}" for n, w in zip(names, avg_w)])
+    print(f"   📊 [{prefix} Ep{epoch}] Task-Avg Gate: {info}")
+    model.train()
+
+
+def train_standard(model, train_ds, val_ds, optimizer, scheduler, config, save_dir, device):
+    train_loader = DataLoader(train_ds, batch_size=config["batch_size"], shuffle=True)
+    model.train()
+
+    target_idx = getattr(train_ds, "target_indices", None)
+    if not target_idx:
+        target_idx = list(range(getattr(train_ds, "num_channels", 1)))
+
+    for epoch in range(config["epochs"]):
+        epoch_loss = 0.0
+        for past, future in train_loader:
+            past, future = past.to(device), future.to(device)
+
+            t = torch.randint(0, 1000, (past.shape[0],), device=device).long()
+            noise = torch.randn_like(future)
+            noisy_future = scheduler.add_noise(future, noise, t)
+
+            pred_noise = model(noisy_future, t, past)
+
+            # ✅ 关键：loss 只在 target 通道上算（每任务=一个目标变量）
+            loss = F.mse_loss(pred_noise[:, target_idx, :], noise[:, target_idx, :])
+
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+
+            epoch_loss += loss.item()
+
+        avg_loss = epoch_loss / max(1, len(train_loader))
+        print(f"Epoch {epoch+1}/{config['epochs']} | Loss: {avg_loss:.6f}")
+
+        if (epoch + 1) % 5 == 0:
+            run_evaluation(model, scheduler, val_ds, f"Ep{epoch+1}", device, save_dir)
+
+    torch.save(model.state_dict(), os.path.join(save_dir, "model_weights.pth"))
+
+
+def train_moe_stacking(model, full_train_ds, val_ds, optimizer, scheduler, config, save_dir, device):
+    len_expert = int(len(full_train_ds) * 0.8)
+    len_gate = len(full_train_ds) - len_expert
+    expert_ds, gate_ds = random_split(full_train_ds, [len_expert, len_gate])
+
+    expert_loader = DataLoader(expert_ds, batch_size=config["batch_size"], shuffle=True)
+    gate_loader = DataLoader(gate_ds, batch_size=config["batch_size"], shuffle=True)
+
+    print(f"📊 MoE 数据拆分: Expert训练集={len(expert_ds)} | 门控微调集={len(gate_ds)}")
+
+    target_idx = getattr(full_train_ds, "target_indices", None)
+    if not target_idx:
+        target_idx = list(range(getattr(full_train_ds, "num_channels", 1)))
+
+    # --- Phase 1 ---
+    print(f"\n👉 [Phase 1] 专家混战 (所有模型共同训练)...")
+    model.train()
+    for epoch in range(config["phase1_epochs"]):
+        epoch_loss = 0.0
+        last_batch = None
+
+        for past, future in expert_loader:
+            past, future = past.to(device), future.to(device)
+            last_batch = past
+
+            t = torch.randint(0, 1000, (past.shape[0],), device=device).long()
+            noise = torch.randn_like(future)
+            noisy_future = scheduler.add_noise(future, noise, t)
+
+            pred_noise = model(noisy_future, t, past)
+
+            # ✅ 关键：只在 target 通道上算 loss
+            loss = F.mse_loss(pred_noise[:, target_idx, :], noise[:, target_idx, :])
+
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+
+            epoch_loss += loss.item()
+
+        print(f"   [P1] Epoch {epoch+1} | Loss: {epoch_loss/max(1,len(expert_loader)):.6f}")
+
+        if (epoch + 1) % 5 == 0 and last_batch is not None:
+            log_moe_status(model, last_batch, epoch + 1, "P1")
+
+    # --- Phase 2 ---
+    print(f"\n👉 [Phase 2] 冻结专家，MILE 竞择学习...")
+    model.freeze_experts()
+    gate_optim = torch.optim.Adam(model.mmoe_gating.parameters(), lr=1e-4)
+
+    best_loss = float("inf")
+    patience = 0
+
+    for epoch in range(config["phase2_epochs"]):
+        model.train()
+        gate_loss = 0.0
+        last_batch = None
+
+        for past, future in gate_loader:
+            past, future = past.to(device), future.to(device)
+            last_batch = past
+
+            t = torch.randint(0, 1000, (past.shape[0],), device=device).long()
+            noise = torch.randn_like(future)
+            noisy_future = scheduler.add_noise(future, noise, t)
+
+            pred_noise = model(noisy_future, t, past)
+
+            # ✅ 关键：只在 target 通道上算 loss
+            loss = F.mse_loss(pred_noise[:, target_idx, :], noise[:, target_idx, :])
+
+            gate_optim.zero_grad()
+            loss.backward()
+            gate_optim.step()
+
+            gate_loss += loss.item()
+
+        avg_loss = gate_loss / max(1, len(gate_loader))
+        print(f"   [P2] Epoch {epoch+1} | Gate Loss: {avg_loss:.6f}")
+
+        if last_batch is not None:
+            log_moe_status(model, last_batch, epoch + 1, "P2")
+
+        if avg_loss < best_loss:
+            best_loss = avg_loss
+            patience = 0
+            torch.save(model.state_dict(), os.path.join(save_dir, "model_weights.pth"))
+        else:
+            patience += 1
+            if patience >= 5:
+                print("🛑 门控微调已收敛。")
+                break
+
+    run_evaluation(model, scheduler, val_ds, "Final", device, save_dir)
+    export_moe_logs(model, val_ds, device, save_dir)
+
+
+def run_evaluation(model, scheduler, dataset, epoch_name, device, save_dir):
+    """
+    ✅ 修复点：
+    - 不 squeeze
+    - 统一 [B,C,L] -> [L,C] 再 inverse_transform
+    - 指标/画图只针对 dataset.target_cols（非时间特征）
+    """
+    model.eval()
+    indices = np.random.choice(len(dataset), min(5, len(dataset)), replace=False)
+
+    target_idx = getattr(dataset, "target_indices", None)
+    if not target_idx:
+        target_idx = list(range(getattr(dataset, "num_channels", 1)))
+
+    preds_list, trues_list = [], []
+    print(f"   🔍 Evaluating ({epoch_name})...")
+
+    for i, idx in enumerate(indices):
+        past, true_future = dataset[idx]                  # [C,L]
+        past_bcl = past.unsqueeze(0).to(device)           # [1,C,L]
+        true_bcl = true_future.unsqueeze(0).to(device)    # [1,C,L]
+
+        with torch.no_grad():
+            gen_bcl = scheduler.sample(model, past_bcl, dataset.seq_len)  # [1,C,L]
+
+        past_lc = _bcl_to_lc(past_bcl)   # [L,C]
+        true_lc = _bcl_to_lc(true_bcl)   # [L,C]
+        pred_lc = _bcl_to_lc(gen_bcl)    # [L,C]
+
+        if hasattr(dataset, "inverse_transform"):
+            past_raw = dataset.inverse_transform(past_lc)  # [L,C]
+            true_raw = dataset.inverse_transform(true_lc)  # [L,C]
+            pred_raw = dataset.inverse_transform(pred_lc)  # [L,C]
+        else:
+            past_raw, true_raw, pred_raw = past_lc, true_lc, pred_lc
+
+        # ✅ 指标：只算 target_cols 对应通道
+        true_t = np.asarray(true_raw)[:, target_idx]
+        pred_t = np.asarray(pred_raw)[:, target_idx]
+        trues_list.extend(true_t.reshape(-1).tolist())
+        preds_list.extend(pred_t.reshape(-1).tolist())
+
+        # ✅ 画图：只画 target_cols；max_channels=None 表示全画（由 visualizer 自动决定）
+        if i == 0:
+            save_prediction_plot(
+                past_raw, true_raw, pred_raw,
+                epoch_name, save_dir,
+                dataset=dataset,
+                sample_idx=idx,
+                use_target_only=True,
+                max_channels=None,
+            )
+
+    metrics = MetricsCalculator.compute(trues_list, preds_list)
+    print(f"      -> RMSE: {metrics['RMSE']:.4f} | R2: {metrics['R2']:.4f}")
+    model.train()
+
+
+def export_moe_logs(model, dataset, device, save_dir):
+    print("📝 导出 MoE 门控权重日志...")
+    model.load_state_dict(torch.load(os.path.join(save_dir, "model_weights.pth"), map_location=device))
+    model.eval()
+
+    loader = DataLoader(dataset, batch_size=32, shuffle=False)
+    logs = []
+
+    with torch.no_grad():
+        for past, _ in loader:
+            past = past.to(device)
+            _, weights = model(None, None, past, return_weights=True)  # [B,T,E]
+            logs.append(weights.cpu().numpy())
+
+    final = np.concatenate(logs, axis=0)
+    np.save(os.path.join(save_dir, "gate_weights_log.npy"), final)
+    print(f"✅ 日志已保存: gate_weights_log.npy")
+
+
+if __name__ == "__main__":
+    main()
+
+==================== END OF FILE: train.py ====================
+
+==================== START OF FILE: datasets/dataset.py ====================
+import torch
+from torch.utils.data import Dataset
+import numpy as np
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
+
+# 建议改名为 SineWaveDataset 以匹配 train.py 的逻辑
+class SineWaveDataset(Dataset):
+    def __init__(self, seq_len=50, data_size=1000, csv_file_path=None, mode='train'):
+        """
+        初始化数据集
+        :param seq_len: 时间序列长度
+        :param data_size: 样本数量
+        :param csv_file_path: 占位参数，为了兼容 train.py 的通用调用接口
+        :param mode: 'train' 或 'test'
+        """
+        self.seq_len = seq_len
+        self.mode = mode
+        
+        # ✅ [新增] 必须定义通道数，train.py 需要用它来初始化模型
+        self.num_channels = 1 
+        
+        # [演示用] 生成模拟的正弦波数据 (带一些随机性)
+        # 模拟真实的非标准数据: 均值=50, 振幅=20
+        # data_size 个样本，每个样本总长 = seq_len * 2 (Input + Label)
+        x = np.linspace(0, 100, data_size * seq_len * 2).reshape(data_size, -1)
+        raw_data = 50 + 20 * np.sin(x) + np.random.normal(0, 2, x.shape)
+        
+        # 切分特征(历史)和标签(未来)
+        self.past = raw_data[:, :seq_len]
+        self.future = raw_data[:, seq_len:seq_len*2]
+        
+        # --- 核心：数据标准化 ---
+        self.scaler = StandardScaler()
+        # 拼接在一起 fit，保证尺度一致
+        full_data = np.concatenate([self.past, self.future], axis=1)
+        self.scaler.fit(full_data.reshape(-1, 1)) # 全局 Fit
+        
+        # Transform
+        self.past_scaled = self.scaler.transform(self.past.reshape(-1, 1)).reshape(data_size, seq_len)
+        self.future_scaled = self.scaler.transform(self.future.reshape(-1, 1)).reshape(data_size, seq_len)
+
+        # 转 Tensor
+        # 注意维度：[Batch, Seq_Len] -> 后续在 __getitem__ 转为 [Channel, Seq_Len]
+        self.past_tensor = torch.FloatTensor(self.past_scaled)
+        self.future_tensor = torch.FloatTensor(self.future_scaled)
+
+    def __len__(self):
+        return len(self.past_tensor)
+
+    def __getitem__(self, idx):
+        # 返回: (历史条件, 真实未来)
+        # 维度变换: [Seq_Len] -> [1, Seq_Len] (即 [Channel, Seq])
+        past = self.past_tensor[idx].unsqueeze(0)   
+        future = self.future_tensor[idx].unsqueeze(0)
+        return past, future
+
+    def inverse_transform(self, scaled_data):
+        """工具函数：把预测结果还原回原始量纲"""
+        # 兼容 Tensor 和 Numpy
+        if isinstance(scaled_data, torch.Tensor):
+            scaled_data = scaled_data.cpu().detach().numpy()
+            
+        # 兼容维度: [Channel, Seq] 或 [Batch, Channel, Seq]
+        # 如果是 [Channel, Seq] 且 Channel=1，直接 flatten 即可
+        # 如果是多变量，这里需要更复杂的处理，但在 SineWaveDataset 里我们知道是单变量
+        
+        original_shape = scaled_data.shape
+        flat_data = scaled_data.flatten().reshape(-1, 1)
+        
+        raw_data = self.scaler.inverse_transform(flat_data)
+        
+        return raw_data.reshape(original_shape)
+==================== END OF FILE: datasets/dataset.py ====================
+
+==================== START OF FILE: datasets/generic_csv.py ====================
+import torch
+from torch.utils.data import Dataset
+import pandas as pd
+import numpy as np
+from sklearn.preprocessing import MinMaxScaler
+
+
+class GenericCSVDataset(Dataset):
+    """
+    Time-series dataset for forecasting (multivariate):
+
+    - Auto-detect / parse time column (date/time/timestamp)
+    - Optional time feature engineering (+ cyclical sin/cos)
+    - feature_cols: model input channels (base numeric + time engineered)
+    - target_cols: what you REALLY want to predict/plot/metric (default: base numeric only)
+    - train/val/test can reuse scaler/feature_cols/target_cols from train to keep consistency
+    - Return shape: [C,L] if channels_first=True else [L,C]
+    """
+
+    # 你时间工程里会出现的列名（默认目标里会排除它们）
+    _TIME_ENGINEERED_SET = {
+        "hour", "minute", "dayofweek", "day", "month", "dayofyear",
+        "hour_sin", "hour_cos", "dow_sin", "dow_cos", "month_sin", "month_cos",
+    }
+
+    def __init__(
+        self,
+        seq_len: int,
+        csv_file_path: str | None = None,
+        mode: str = "train",
+        channels_first: bool = True,
+        time_col: str | None = None,
+        add_time_features: bool = True,
+        add_cyc_features: bool = True,
+        feature_cols: list[str] | None = None,
+        target_cols: list[str] | None = None,
+        scaler: MinMaxScaler | None = None,
+        sort_by_time: bool = True,
+    ):
+        self.seq_len = int(seq_len)
+        self.mode = mode
+        self.channels_first = channels_first
+
+        # 供 train/visualizer 使用的元信息
+        self.time_col: str | None = None
+        self.time_values_all = None   # 全量时间轴（np array: datetime64 或 index）
+        self.time_slice = None        # 当前 split 的时间轴
+
+        self.feature_cols: list[str] = []
+        self.target_cols: list[str] = []
+        self.target_indices: list[int] = []
+
+        # =========================
+        # A) 兜底：无文件 -> 随机数据
+        # =========================
+        if csv_file_path is None:
+            raw = np.random.rand(2000, 7).astype(np.float32)
+            df = pd.DataFrame(raw, columns=[f"f{i}" for i in range(raw.shape[1])])
+            self.time_values_all = np.arange(len(df))  # 用 index 当作时间轴
+
+            df_num = df.copy()
+            base_numeric_cols = list(df_num.columns)
+
+            self.feature_cols = base_numeric_cols
+            self.target_cols = base_numeric_cols if target_cols is None else list(target_cols)
+
+        # =========================
+        # B) 读取 CSV
+        # =========================
+        else:
+            df = pd.read_csv(csv_file_path, dtype=str)
+
+            # 0) drop Unnamed 列
+            drop_unnamed = [c for c in df.columns if c.strip().lower().startswith("unnamed")]
+            if drop_unnamed:
+                df = df.drop(columns=drop_unnamed)
+
+            # 1) 自动探测时间列
+            if time_col is None:
+                cand = [
+                    c for c in df.columns
+                    if ("date" in c.lower() or "time" in c.lower() or "timestamp" in c.lower())
+                ]
+                time_col = cand[0] if cand else None
+
+            engineered_time_cols: list[str] = []
+
+            # 2) 解析时间列 + 排序 + 保存时间轴
+            if time_col is not None and time_col in df.columns:
+                dt = pd.to_datetime(df[time_col], errors="coerce")  # ✅ remove infer_datetime_format
+
+                if dt.notna().any():
+                    self.time_col = time_col
+                    df[time_col] = dt
+                    df = df.dropna(subset=[time_col])
+
+                    if sort_by_time:
+                        df = df.sort_values(time_col).reset_index(drop=True)
+
+                    self.time_values_all = df[time_col].to_numpy()
+                else:
+                    # 时间列解析全失败 -> 退化为 index 时间轴
+                    self.time_col = None
+                    self.time_values_all = np.arange(len(df))
+            else:
+                self.time_col = None
+                self.time_values_all = np.arange(len(df))
+
+            # 3) 识别“原始数值列”（默认 target 的来源）
+            #    规则：除 time_col 外，能 to_numeric 成功一部分数据的列视为 base_numeric
+            candidate_cols = [c for c in df.columns if c != self.time_col]
+            tmp_num = df[candidate_cols].apply(pd.to_numeric, errors="coerce")
+
+            base_numeric_cols = [c for c in candidate_cols if tmp_num[c].notna().any()]
+            # ✅ 典型：ETTh1 -> ['HUFL','HULL','MUFL','MULL','LUFL','LULL','OT']
+
+            # 4) 时间特征工程（只有当 time_col 是真实 datetime 时才做）
+            if add_time_features and self.time_col is not None:
+                dt = df[self.time_col].dt
+
+                df["hour"] = dt.hour.astype(np.float32)
+                df["minute"] = dt.minute.astype(np.float32)
+                df["dayofweek"] = dt.dayofweek.astype(np.float32)
+                df["day"] = dt.day.astype(np.float32)
+                df["month"] = dt.month.astype(np.float32)
+                df["dayofyear"] = dt.dayofyear.astype(np.float32)
+
+                engineered_time_cols += ["hour", "minute", "dayofweek", "day", "month", "dayofyear"]
+
+                if add_cyc_features:
+                    df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24.0).astype(np.float32)
+                    df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24.0).astype(np.float32)
+
+                    df["dow_sin"] = np.sin(2 * np.pi * df["dayofweek"] / 7.0).astype(np.float32)
+                    df["dow_cos"] = np.cos(2 * np.pi * df["dayofweek"] / 7.0).astype(np.float32)
+
+                    df["month_sin"] = np.sin(2 * np.pi * df["month"] / 12.0).astype(np.float32)
+                    df["month_cos"] = np.cos(2 * np.pi * df["month"] / 12.0).astype(np.float32)
+
+                    engineered_time_cols += ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "month_sin", "month_cos"]
+
+            # 5) feature_cols（模型输入）
+            if feature_cols is None:
+                # 默认：base_numeric + engineered_time_cols（让模型能用时间特征）
+                auto_cols = list(base_numeric_cols)
+                for c in engineered_time_cols:
+                    if c in df.columns:
+                        auto_cols.append(c)
+
+                # 如果 base_numeric_cols 为空，退化为“所有非 time_col 列”
+                if len(auto_cols) == 0:
+                    auto_cols = [c for c in df.columns if c != self.time_col]
+
+                self.feature_cols = auto_cols
+            else:
+                # val/test 复用 train 的 feature_cols；缺列补 0
+                self.feature_cols = list(feature_cols)
+                for c in self.feature_cols:
+                    if c not in df.columns:
+                        df[c] = 0.0
+
+            # 6) target_cols（预测/评估/画图）
+            if target_cols is None:
+                # ✅ 默认只预测“原始数值列”
+                if len(base_numeric_cols) > 0:
+                    self.target_cols = list(base_numeric_cols)
+                else:
+                    # 退化：feature_cols 里排除时间工程列
+                    drop_set = set(engineered_time_cols)
+                    self.target_cols = [c for c in self.feature_cols if c not in drop_set]
+            else:
+                self.target_cols = list(target_cols)
+
+            # 7) 数值化 df_num：仅保留 feature_cols
+            df_num = df[self.feature_cols].apply(pd.to_numeric, errors="coerce")
+            df_num = df_num.replace([np.inf, -np.inf], np.nan).ffill().bfill().fillna(0.0)
+
+        # =========================
+        # C) 数组化 / channels
+        # =========================
+        self.raw_data = df_num.values.astype(np.float32)
+        self.num_channels = int(self.raw_data.shape[1])
+
+        # ✅ target_indices（在 feature_cols 中的位置）
+        self.target_indices = [self.feature_cols.index(c) for c in self.target_cols if c in self.feature_cols]
+        if len(self.target_indices) == 0:
+            # 兜底：至少不为空
+            self.target_indices = list(range(self.num_channels))
+            self.target_cols = [self.feature_cols[i] for i in self.target_indices]
+
+        # =========================
+        # D) train/val/test split（同时切 time_slice）
+        # =========================
+        total_len = len(self.raw_data)
+        train_end = int(total_len * 0.8)
+        val_end = int(total_len * 0.9)
+
+        if mode == "train":
+            data_slice = self.raw_data[:train_end]
+            self.time_slice = self.time_values_all[:train_end] if self.time_values_all is not None else None
+        elif mode == "val":
+            data_slice = self.raw_data[train_end:val_end]
+            self.time_slice = self.time_values_all[train_end:val_end] if self.time_values_all is not None else None
+        elif mode == "test":
+            data_slice = self.raw_data[val_end:]
+            self.time_slice = self.time_values_all[val_end:] if self.time_values_all is not None else None
+        else:
+            raise ValueError(f"Unknown mode: {mode}")
+
+        # =========================
+        # E) scaler：val/test 复用 train 的 scaler
+        # =========================
+        if scaler is None:
+            self.scaler = MinMaxScaler()
+            self.scaler.fit(self.raw_data[:train_end])
+        else:
+            self.scaler = scaler
+
+        normalized = self.scaler.transform(data_slice).astype(np.float32)
+        self.data_tensor = torch.from_numpy(normalized)
+
+        # 打印信息（只在 train 打）
+        if mode == "train":
+            print(f"✅ [Dataset] time_col={'None' if self.time_col is None else self.time_col} | channels={self.num_channels}")
+            print(f"✅ [Dataset] feature_cols example: {self.feature_cols[:8]} ...")
+            print(f"✅ [Dataset] target_cols: {self.target_cols[:8]} ...")
+
+    def __len__(self):
+        return max(0, len(self.data_tensor) - 2 * self.seq_len)
+
+    def __getitem__(self, idx):
+        idx = int(idx)
+        s = idx
+        m = idx + self.seq_len
+        e = idx + 2 * self.seq_len
+
+        past = self.data_tensor[s:m, :]     # [L, C]
+        future = self.data_tensor[m:e, :]   # [L, C]
+
+        if self.channels_first:
+            return past.T.contiguous(), future.T.contiguous()  # [C, L]
+        return past.contiguous(), future.contiguous()          # [L, C]
+
+    def get_time_window(self, idx):
+        """
+        给画图用：返回该样本 past/future 对应的时间轴
+        - past_t: len=seq_len
+        - future_t: len=seq_len
+        """
+        s = int(idx)
+        m = s + self.seq_len
+        e = s + 2 * self.seq_len
+
+        if self.time_slice is None:
+            return np.arange(s, m), np.arange(m, e)
+
+        return self.time_slice[s:m], self.time_slice[m:e]
+
+    def inverse_transform(self, data):
+        if isinstance(data, torch.Tensor):
+            data = data.detach().cpu().numpy()
+        data = np.asarray(data)
+
+        if data.ndim == 2:
+            if data.shape[1] == self.num_channels:  # [L,C]
+                return self.scaler.inverse_transform(data)
+            if data.shape[0] == self.num_channels:  # [C,L]
+                return self.scaler.inverse_transform(data.T)
+
+        if data.ndim == 3:
+            x = data[0]
+            if x.shape[-1] == self.num_channels:    # [L,C]
+                return self.scaler.inverse_transform(x)
+            if x.shape[0] == self.num_channels:     # [C,L]
+                return self.scaler.inverse_transform(x.T)
+
+        # fallback
+        try:
+            flat = data.reshape(-1, self.num_channels)
+            return self.scaler.inverse_transform(flat)
+        except Exception:
+            return data
+
+==================== END OF FILE: datasets/generic_csv.py ====================
+
+==================== START OF FILE: network/cnn.py ====================
+import torch
+import torch.nn as nn
+import math
+
+
+class SinusoidalPositionEmbeddings(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dim = int(dim)
+
+    def forward(self, time: torch.Tensor) -> torch.Tensor:
+        if time.dim() != 1:
+            time = time.view(-1)
+        time = time.float()
+
+        device = time.device
+        half_dim = self.dim // 2
+        if half_dim <= 0:
+            return time.unsqueeze(1)
+
+        denom = max(1, half_dim - 1)
+        scale = math.log(10000) / denom
+        freqs = torch.exp(torch.arange(half_dim, device=device) * -scale)
+        args = time[:, None] * freqs[None, :]
+        emb = torch.cat([args.sin(), args.cos()], dim=-1)
+
+        if emb.shape[1] < self.dim:
+            emb = torch.cat([emb, emb.new_zeros((emb.shape[0], self.dim - emb.shape[1]))], dim=1)
+        return emb
+
+
+class FiLM(nn.Module):
+    """用 (t,past) 生成 scale/shift 调制 CNN 特征，更稳更强。"""
+    def __init__(self, cond_dim: int, hidden_dim: int):
+        super().__init__()
+        self.to_scale = nn.Linear(cond_dim, hidden_dim)
+        self.to_shift = nn.Linear(cond_dim, hidden_dim)
+
+        # 初始化更稳：一开始接近恒等映射
+        nn.init.zeros_(self.to_scale.weight); nn.init.zeros_(self.to_scale.bias)
+        nn.init.zeros_(self.to_shift.weight); nn.init.zeros_(self.to_shift.bias)
+
+    def forward(self, h: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        # h: [B,H,L], cond:[B,cond_dim]
+        scale = self.to_scale(cond).unsqueeze(-1)  # [B,H,1]
+        shift = self.to_shift(cond).unsqueeze(-1)  # [B,H,1]
+        return h * (1.0 + scale) + shift
+
+
+class DilatedResBlock1D(nn.Module):
+    def __init__(self, hidden_dim: int, dilation: int, cond_dim: int):
+        super().__init__()
+        self.conv1 = nn.Conv1d(hidden_dim, hidden_dim, kernel_size=3, padding=dilation, dilation=dilation)
+        self.conv2 = nn.Conv1d(hidden_dim, hidden_dim, kernel_size=3, padding=dilation, dilation=dilation)
+        self.act = nn.SiLU()
+        self.film = FiLM(cond_dim, hidden_dim)
+
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        # x: [B,H,L]
+        h = self.act(self.conv1(x))
+        h = self.film(h, cond)
+        h = self.act(self.conv2(h))
+        return x + h
+
+
+class CNNDiffuser(nn.Module):
+    """
+    Dilated CNN / WaveNet-style Expert (MoE compatible)
+
+    Expected:
+      x    : [B,C,L] noisy future
+      past : [B,C,L] condition
+      t    : [B]
+    Return:
+      eps  : [B,C,L]
+    """
+
+    def __init__(
+        self,
+        seq_length: int,
+        input_channels: int,
+        hidden_dim: int = 128,
+        time_emb_dim: int = 64,
+        num_blocks: int = 6,
+        dilation_cycle: int = 4,
+    ):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.hidden_dim = int(hidden_dim)
+
+        self.time_mlp = nn.Sequential(
+            SinusoidalPositionEmbeddings(time_emb_dim),
+            nn.Linear(time_emb_dim, time_emb_dim),
+            nn.SiLU(),
+        )
+
+        # cond: [t_emb, past_summary]
+        self.past_proj = nn.Linear(self.input_channels, time_emb_dim)
+        self.cond_dim = time_emb_dim * 2
+
+        # 输入 concat: [x, past] => 2C
+        self.in_proj = nn.Conv1d(self.input_channels * 2, self.hidden_dim, kernel_size=1)
+
+        blocks = []
+        for i in range(num_blocks):
+            dilation = 2 ** (i % dilation_cycle)
+            blocks.append(DilatedResBlock1D(self.hidden_dim, dilation=dilation, cond_dim=self.cond_dim))
+        self.blocks = nn.ModuleList(blocks)
+
+        self.out_proj = nn.Conv1d(self.hidden_dim, self.input_channels, kernel_size=1)
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        if x.dim() == 2:
+            x = x.unsqueeze(0)
+        if x.dim() != 3:
+            raise RuntimeError(f"CNNDiffuser expects [B,C,L], got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+        # heuristic: [B,L,C] -> [B,C,L]
+        if d1 == self.seq_length and d2 == self.input_channels:
+            x = x.permute(0, 2, 1).contiguous()
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        x = self._ensure_BCL(x)
+        B, C, L = x.shape
+
+        # channels
+        if C > self.input_channels:
+            x = x[:, : self.input_channels, :]
+        elif C < self.input_channels:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels - C, L))], dim=1)
+
+        # length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("CNNDiffuser.forward requires x (noisy future).")
+
+        x = self._align_to_CL(x)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past)
+
+        if t is None:
+            raise RuntimeError("CNNDiffuser.forward requires t.")
+        if t.dim() != 1:
+            t = t.view(-1)
+
+        # time embedding
+        t_emb = self.time_mlp(t)  # [B,Te]
+
+        # past summary: mean over time -> [B,C] -> [B,Te]
+        past_summary = past.mean(dim=2)
+        p_emb = self.past_proj(past_summary)
+
+        cond = torch.cat([t_emb, p_emb], dim=1)  # [B, 2Te]
+
+        x_in = torch.cat([x, past], dim=1)  # [B,2C,L]
+        h = self.in_proj(x_in)              # [B,H,L]
+
+        for blk in self.blocks:
+            h = blk(h, cond)
+
+        out = self.out_proj(h)              # [B,C,L]
+
+        if out.shape != x.shape:
+            raise RuntimeError(f"CNNDiffuser output {tuple(out.shape)} != expected {tuple(x.shape)}")
+        return out
+
+==================== END OF FILE: network/cnn.py ====================
+
+==================== START OF FILE: network/fourier.py ====================
+import torch
+import torch.nn as nn
+import math
+
+
+class SinusoidalPositionEmbeddings(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dim = int(dim)
+
+    def forward(self, time: torch.Tensor) -> torch.Tensor:
+        if time.dim() != 1:
+            time = time.view(-1)
+        time = time.float()
+
+        device = time.device
+        half_dim = self.dim // 2
+        if half_dim <= 0:
+            return time.unsqueeze(1)
+
+        denom = max(1, half_dim - 1)
+        scale = math.log(10000) / denom
+        freqs = torch.exp(torch.arange(half_dim, device=device) * -scale)
+        args = time[:, None] * freqs[None, :]
+        emb = torch.cat([args.sin(), args.cos()], dim=-1)
+
+        if emb.shape[1] < self.dim:
+            emb = torch.cat([emb, emb.new_zeros((emb.shape[0], self.dim - emb.shape[1]))], dim=1)
+        return emb
+
+
+class FiLM(nn.Module):
+    """h = h*(1+scale)+shift  用(t,past)调制频域特征，训练更稳"""
+    def __init__(self, cond_dim: int, hidden_dim: int):
+        super().__init__()
+        self.to_scale = nn.Linear(cond_dim, hidden_dim)
+        self.to_shift = nn.Linear(cond_dim, hidden_dim)
+
+        nn.init.zeros_(self.to_scale.weight); nn.init.zeros_(self.to_scale.bias)
+        nn.init.zeros_(self.to_shift.weight); nn.init.zeros_(self.to_shift.bias)
+
+    def forward(self, h: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        # h: [B,H,F], cond:[B,cond_dim]
+        scale = self.to_scale(cond).unsqueeze(-1)  # [B,H,1]
+        shift = self.to_shift(cond).unsqueeze(-1)  # [B,H,1]
+        return h * (1.0 + scale) + shift
+
+
+class FourierDiffuser(nn.Module):
+    """
+    FFT/Fourier Expert (MoE compatible)
+
+    Expected:
+      x    : [B,C,L] noisy future
+      past : [B,C,L] condition
+      t    : [B]
+    Return:
+      eps  : [B,C,L] predicted noise in time-domain
+    """
+
+    def __init__(
+        self,
+        seq_length: int,
+        input_channels: int,
+        hidden_dim: int = 256,
+        time_emb_dim: int = 64,
+        num_layers: int = 3,
+        dropout: float = 0.0,
+    ):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.hidden_dim = int(hidden_dim)
+
+        self.time_mlp = nn.Sequential(
+            SinusoidalPositionEmbeddings(time_emb_dim),
+            nn.Linear(time_emb_dim, time_emb_dim),
+            nn.SiLU(),
+        )
+        self.past_proj = nn.Linear(self.input_channels, time_emb_dim)
+        self.cond_dim = time_emb_dim * 2
+
+        # 频域输入：concat([x,past]) => 2C 通道，FFT 后是 complex
+        # 我们把 complex 拆成 real/imag，所以输入通道 = 2*(2C)=4C
+        in_ch = self.input_channels * 4
+        out_ch = self.input_channels * 2  # 输出 complex 的 real/imag => 2C
+
+        layers = []
+        ch = in_ch
+        for i in range(num_layers - 1):
+            layers.append(nn.Conv1d(ch, self.hidden_dim, kernel_size=1))
+            layers.append(nn.SiLU())
+            if dropout > 0:
+                layers.append(nn.Dropout(dropout))
+            ch = self.hidden_dim
+
+        layers.append(nn.Conv1d(ch, out_ch, kernel_size=1))
+        self.freq_net = nn.Sequential(*layers)
+
+        # FiLM 调制 hidden 层（对第一层输出进行调制最稳）
+        self.film = FiLM(self.cond_dim, self.hidden_dim)
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        if x.dim() == 2:
+            x = x.unsqueeze(0)
+        if x.dim() != 3:
+            raise RuntimeError(f"FourierDiffuser expects [B,C,L], got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+        # heuristic: [B,L,C] -> [B,C,L]
+        if d1 == self.seq_length and d2 == self.input_channels:
+            x = x.permute(0, 2, 1).contiguous()
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        x = self._ensure_BCL(x)
+        B, C, L = x.shape
+
+        # channels
+        if C > self.input_channels:
+            x = x[:, : self.input_channels, :]
+        elif C < self.input_channels:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels - C, L))], dim=1)
+
+        # length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("FourierDiffuser.forward requires x (noisy future).")
+
+        x = self._align_to_CL(x)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past)
+
+        if t is None:
+            raise RuntimeError("FourierDiffuser.forward requires t.")
+        if t.dim() != 1:
+            t = t.view(-1)
+
+        B, C, L = x.shape
+        device = x.device
+        dtype = x.dtype
+
+        # cond vector: [t_emb, past_emb]
+        t_emb = self.time_mlp(t).to(device=device, dtype=dtype)  # [B,Te]
+        past_summary = past.mean(dim=2)                           # [B,C]
+        p_emb = self.past_proj(past_summary).to(device=device, dtype=dtype)
+        cond = torch.cat([t_emb, p_emb], dim=1)                   # [B,2Te]
+
+        # 1) concat in time domain: [B,2C,L]
+        xt = torch.cat([x, past], dim=1)
+
+        # 2) rFFT over time axis -> complex: [B,2C,F]
+        # F = L//2 + 1
+        X = torch.fft.rfft(xt, n=L, dim=-1)
+
+        # 3) split real/imag -> [B,4C,F]
+        X_feat = torch.cat([X.real, X.imag], dim=1).to(dtype=dtype)
+
+        # 4) 频域网络
+        #    这里用 1x1 Conv 在每个频点做通道混合（等价逐频线性/MLP）
+        #    输出: [B,2C,F] (real/imag)
+        # NOTE: freq_net 的中间层是 hidden_dim，需要 FiLM 调制
+        # 先跑到第一层 hidden 再 film，再继续
+        if len(self.freq_net) >= 2 and isinstance(self.freq_net[0], nn.Conv1d):
+            h = self.freq_net[0](X_feat)   # [B,H,F]
+            h = torch.silu(h)
+            h = self.film(h, cond)         # FiLM 调制
+            # 继续走剩余层（跳过前2个：Conv+SiLU）
+            for layer in self.freq_net[2:]:
+                h = layer(h)
+            Y_feat = h
+        else:
+            Y_feat = self.freq_net(X_feat)
+
+        if Y_feat.shape[1] != 2 * C:
+            raise RuntimeError(f"FourierDiffuser freq output channels {Y_feat.shape[1]} != {2*C}")
+
+        # 5) pack back to complex: [B,C,F]
+        Y_real = Y_feat[:, :C, :]
+        Y_imag = Y_feat[:, C:, :]
+        Y = torch.complex(Y_real.float(), Y_imag.float())  # complex needs float parts
+
+        # 6) irFFT back to time domain: [B,C,L]
+        out = torch.fft.irfft(Y, n=L, dim=-1).to(dtype=dtype)
+
+        if out.shape != x.shape:
+            raise RuntimeError(f"FourierDiffuser output {tuple(out.shape)} != expected {tuple(x.shape)}")
+        return out
+
+==================== END OF FILE: network/fourier.py ====================
+
+==================== START OF FILE: network/lstm.py ====================
+import torch
+import torch.nn as nn
+import math
+
+
+class SinusoidalPositionEmbeddings(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dim = int(dim)
+
+    def forward(self, time: torch.Tensor) -> torch.Tensor:
+        if time.dim() != 1:
+            time = time.view(-1)
+        time = time.float()
+
+        device = time.device
+        half_dim = self.dim // 2
+        if half_dim <= 0:
+            return time.unsqueeze(1)
+
+        denom = max(1, half_dim - 1)
+        scale = math.log(10000) / denom
+        freqs = torch.exp(torch.arange(half_dim, device=device) * -scale)
+        args = time[:, None] * freqs[None, :]
+        emb = torch.cat([args.sin(), args.cos()], dim=-1)
+
+        if emb.shape[1] < self.dim:
+            emb = torch.cat([emb, emb.new_zeros((emb.shape[0], self.dim - emb.shape[1]))], dim=1)
+        return emb
+
+
+class LSTMDiffuser(nn.Module):
+    """
+    LSTM Expert (MoE compatible)
+
+    Expected:
+      x    : [B,C,L] noisy future
+      past : [B,C,L] condition
+      t    : [B]
+    Return:
+      eps  : [B,C,L]
+    """
+
+    def __init__(
+        self,
+        seq_length: int,
+        input_channels: int,
+        hidden_dim: int = 128,
+        num_layers: int = 2,
+        time_emb_dim: int = 32,
+        dropout: float = 0.0,
+        bidirectional: bool = False,
+    ):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.hidden_dim = int(hidden_dim)
+        self.num_layers = int(num_layers)
+        self.time_emb_dim = int(time_emb_dim)
+        self.bidirectional = bool(bidirectional)
+
+        # 输入特征：concat(x, past) => 2C，再 concat time embedding => 2C + Te
+        self.in_dim = self.input_channels * 2 + self.time_emb_dim
+
+        self.time_mlp = nn.Sequential(
+            SinusoidalPositionEmbeddings(self.time_emb_dim),
+            nn.Linear(self.time_emb_dim, self.time_emb_dim),
+            nn.SiLU(),
+        )
+
+        self.lstm = nn.LSTM(
+            input_size=self.in_dim,
+            hidden_size=self.hidden_dim,
+            num_layers=self.num_layers,
+            dropout=dropout if self.num_layers > 1 else 0.0,
+            batch_first=True,  # [B,L,F]
+            bidirectional=self.bidirectional,
+        )
+
+        out_hidden = self.hidden_dim * (2 if self.bidirectional else 1)
+        self.out_proj = nn.Linear(out_hidden, self.input_channels)
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        if x.dim() == 2:
+            x = x.unsqueeze(0)
+        if x.dim() != 3:
+            raise RuntimeError(f"LSTMDiffuser expects [B,C,L], got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+        # heuristic: [B,L,C] -> [B,C,L]
+        if d1 == self.seq_length and d2 == self.input_channels:
+            x = x.permute(0, 2, 1).contiguous()
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        x = self._ensure_BCL(x)
+        B, C, L = x.shape
+
+        # channels
+        if C > self.input_channels:
+            x = x[:, : self.input_channels, :]
+        elif C < self.input_channels:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels - C, L))], dim=1)
+
+        # length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("LSTMDiffuser.forward requires x (noisy future).")
+
+        x = self._align_to_CL(x)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past)
+
+        if t is None:
+            raise RuntimeError("LSTMDiffuser.forward requires t.")
+        if t.dim() != 1:
+            t = t.view(-1)
+
+        B, C, L = x.shape
+
+        # 1) [B,C,L] -> [B,L,C]
+        x_seq = x.permute(0, 2, 1).contiguous()
+        p_seq = past.permute(0, 2, 1).contiguous()
+
+        # 2) time embedding: [B,Te] -> repeat to [B,L,Te]
+        t_emb = self.time_mlp(t).to(dtype=x_seq.dtype, device=x_seq.device)
+        t_seq = t_emb.unsqueeze(1).expand(B, L, self.time_emb_dim)
+
+        # 3) concat features: [B,L,2C+Te]
+        inp = torch.cat([x_seq, p_seq, t_seq], dim=-1)
+
+        # 4) LSTM
+        h, _ = self.lstm(inp)  # [B,L,H]
+
+        # 5) project -> [B,L,C] -> [B,C,L]
+        out = self.out_proj(h).permute(0, 2, 1).contiguous()
+
+        if out.shape != x.shape:
+            raise RuntimeError(f"LSTMDiffuser output {tuple(out.shape)} != expected {tuple(x.shape)}")
+        return out
+
+==================== END OF FILE: network/lstm.py ====================
+
+==================== START OF FILE: network/mlp.py ====================
+import torch
+import torch.nn as nn
+
+
+class SimpleMLPDiffuser(nn.Module):
+    """
+    Robust MLP Diffuser (channels-first).
+
+    Expected:
+      x    : [B, C, L]  noisy future
+      past : [B, C, L]  condition (history)
+      t    : [B]        timestep
+
+    This version is safer:
+    - aligns x/past to (input_channels, seq_length) by crop/pad
+    - supports x or past accidentally coming in as [B, L] (-> [B,1,L])
+    - keeps fixed Linear input_dim = 2*C*L + t_dim
+    """
+
+    def __init__(self, seq_length: int, input_channels: int = 1, hidden_dim: int = 128, t_dim: int = 1):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.hidden_dim = int(hidden_dim)
+        self.t_dim = int(t_dim)
+
+        # Fixed dims (must match what forward will feed)
+        self.input_dim = (self.seq_length * self.input_channels) * 2 + self.t_dim
+        self.output_dim = self.seq_length * self.input_channels
+
+        self.net = nn.Sequential(
+            nn.Linear(self.input_dim, self.hidden_dim),
+            nn.ReLU(),
+            nn.Linear(self.hidden_dim, self.hidden_dim),
+            nn.ReLU(),
+            nn.Linear(self.hidden_dim, self.hidden_dim),
+            nn.ReLU(),
+            nn.Linear(self.hidden_dim, self.output_dim),
+        )
+
+    def _align_to_CL(self, x: torch.Tensor, C: int, L: int) -> torch.Tensor:
+        """
+        Align tensor to [B, C, L] using crop/pad.
+        """
+        if x is None:
+            return None
+
+        if x.dim() == 2:
+            # [B, L] -> [B, 1, L]
+            x = x.unsqueeze(1)
+        if x.dim() != 3:
+            raise RuntimeError(f"Expected [B,C,L] (or [B,L]), got {tuple(x.shape)}")
+
+        B, Cx, Lx = x.shape
+
+        # Align channels
+        if Cx > C:
+            x = x[:, :C, :]
+        elif Cx < C:
+            pad_c = C - Cx
+            x = torch.cat([x, x.new_zeros((B, pad_c, Lx))], dim=1)
+
+        # Align length
+        if Lx > L:
+            x = x[:, :, :L]
+        elif Lx < L:
+            pad_l = L - Lx
+            x = torch.cat([x, x.new_zeros((B, C, pad_l))], dim=2)
+
+        return x.contiguous()
+
+    def _time_embed(self, t: torch.Tensor) -> torch.Tensor:
+        """
+        Default: scalar normalized time embedding.
+        If t_dim > 1, provides simple sinusoidal features (no params).
+        Output: [B, t_dim]
+        """
+        if t.dim() != 1:
+            t = t.view(-1)
+
+        te = (t.float() / 1000.0).unsqueeze(1)  # [B,1]
+
+        if self.t_dim == 1:
+            return te
+
+        # Sin/cos expansion to reach t_dim
+        x = te * (2.0 * torch.pi)
+        feats = [te]
+        k = 1
+        while len(feats) < self.t_dim:
+            feats.append(torch.sin(k * x))
+            if len(feats) < self.t_dim:
+                feats.append(torch.cos(k * x))
+            k += 1
+        return torch.cat(feats[: self.t_dim], dim=1)
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("SimpleMLPDiffuser.forward requires x (noisy future).")
+
+        # Ensure fixed [B,C,L] based on init config
+        x = self._align_to_CL(x, self.input_channels, self.seq_length)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past, self.input_channels, self.seq_length)
+
+        B = x.shape[0]
+
+        # Flatten
+        x_flat = x.reshape(B, -1)         # [B, C*L]
+        past_flat = past.reshape(B, -1)   # [B, C*L]
+
+        # Time embedding
+        t_embed = self._time_embed(t).to(dtype=x.dtype, device=x.device)  # [B, t_dim]
+
+        # Concat
+        inp = torch.cat([x_flat, past_flat, t_embed], dim=1)  # [B, input_dim]
+
+        # Safety check
+        if inp.shape[1] != self.input_dim:
+            raise RuntimeError(
+                f"MLP input_dim mismatch: got {inp.shape[1]}, expected {self.input_dim}. "
+                f"(C={self.input_channels}, L={self.seq_length}, t_dim={self.t_dim})"
+            )
+
+        out = self.net(inp)  # [B, C*L]
+        return out.view(B, self.input_channels, self.seq_length)
+
+==================== END OF FILE: network/mlp.py ====================
+
+==================== START OF FILE: network/moe.py ====================
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class MMoEGating(nn.Module):
+    """
+    ✅ Per-task gating (每个任务一个门控分布)
+    Expects x: [B, C, L] (channels-first)
+    Returns weights: [B, T, E]
+      - T = num_tasks (通常 = len(target_indices) = 你真正要预测的变量个数)
+    """
+
+    def __init__(
+        self,
+        seq_len: int,
+        num_channels: int,
+        num_experts: int,
+        num_tasks: int | None = None,
+        hidden_dim: int = 64,
+    ):
+        super().__init__()
+        self.seq_len = int(seq_len)
+        self.num_channels = int(num_channels)
+        self.num_experts = int(num_experts)
+        self.num_tasks = int(num_tasks) if num_tasks is not None else int(num_channels)  # 兼容旧逻辑
+
+        self.temporal_extractor = nn.Sequential(
+            nn.Flatten(),  # [B, C, L] -> [B, C*L]
+            nn.Linear(self.seq_len * self.num_channels, hidden_dim),
+            nn.LayerNorm(hidden_dim),
+            nn.ReLU(),
+        )
+
+        self.channel_extractor = nn.Sequential(
+            nn.Linear(self.num_channels, hidden_dim),  # from mean over time: [B, C]
+            nn.LayerNorm(hidden_dim),
+            nn.Tanh(),
+        )
+
+        self.fusion = nn.Linear(hidden_dim, hidden_dim)
+
+        # ✅ output -> [B, T*E] then reshape to [B, T, E]
+        self.gate_output = nn.Linear(hidden_dim, self.num_tasks * self.num_experts)
+
+        # zero init for uniform initial weights
+        nn.init.zeros_(self.gate_output.weight)
+        nn.init.zeros_(self.gate_output.bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if x.dim() != 3:
+            raise RuntimeError(f"MMoEGating expects [B,C,L], got {tuple(x.shape)}")
+
+        B, C, L = x.shape
+        if C != self.num_channels or L != self.seq_len:
+            raise RuntimeError(
+                f"MMoEGating shape mismatch: got (C={C},L={L}), "
+                f"expected (C={self.num_channels},L={self.seq_len})."
+            )
+
+        feat_temp = self.temporal_extractor(x)             # [B, H]
+        feat_chan = self.channel_extractor(x.mean(dim=2))  # [B, H]
+        shared_feat = self.fusion(feat_temp + feat_chan)   # [B, H]
+
+        logits = self.gate_output(shared_feat)             # [B, T*E]
+        logits = logits.view(B, self.num_tasks, self.num_experts)
+        weights = F.softmax(logits, dim=-1)                # [B, T, E]
+        return weights
+
+
+class MoEDiffuser(nn.Module):
+    """
+    Mixture-of-Experts wrapper.
+
+    Convention:
+      noisy_future: [B, C, L]
+      past       : [B, C, L]
+      t          : [B] (long)
+    Output:
+      final_out  : [B, C, L]
+    """
+
+    def __init__(self, expert_instances, seq_length: int, num_channels: int, device, target_indices=None):
+        super().__init__()
+        self.device = device
+        self.seq_length = int(seq_length)
+        self.num_channels = int(num_channels)
+
+        self.experts = nn.ModuleList(expert_instances)
+        self.num_experts = len(expert_instances)
+        if self.num_experts <= 0:
+            raise ValueError("MoEDiffuser requires at least one expert.")
+
+        # ✅ 任务定义：每个 target 变量一个 task
+        # target_indices: 例如 [0,1,2,3,4,5,6] 对应 HUFL..OT 在 feature_cols 中的位置
+        if target_indices is None:
+            self.target_indices = list(range(self.num_channels))
+        else:
+            self.target_indices = [int(i) for i in target_indices if 0 <= int(i) < self.num_channels]
+            if len(self.target_indices) == 0:
+                self.target_indices = list(range(self.num_channels))
+
+        self.num_tasks = len(self.target_indices)
+
+        # ✅ 每个 task 一个 gate
+        self.mmoe_gating = MMoEGating(
+            seq_len=self.seq_length,
+            num_channels=self.num_channels,
+            num_experts=self.num_experts,
+            num_tasks=self.num_tasks,
+        )
+
+        # names for logging
+        self.expert_names = [type(e).__name__ for e in expert_instances]
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Ensure x is [B, C, L]. Accepts [B, L, C] and converts.
+        """
+        if x is None:
+            return None
+        if x.dim() != 3:
+            raise RuntimeError(f"Expected 3D tensor, got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+        if d1 == self.seq_length and d2 == self.num_channels:
+            x = x.permute(0, 2, 1).contiguous()  # [B,L,C] -> [B,C,L]
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Align to [B, num_channels, seq_length] via crop/pad.
+        """
+        x = self._ensure_BCL(x)
+
+        B, C, L = x.shape
+
+        # align channels
+        if C > self.num_channels:
+            x = x[:, : self.num_channels, :]
+        elif C < self.num_channels:
+            x = torch.cat([x, x.new_zeros((B, self.num_channels - C, L))], dim=1)
+
+        # align length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.num_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, noisy_future, t, past, return_weights: bool = False):
+        if past is None:
+            raise RuntimeError("MoEDiffuser.forward requires past (condition) for gating.")
+
+        past = self._align_to_CL(past)  # [B,C,L]
+
+        # ✅ weights: [B, T, E]
+        weights = self.mmoe_gating(past)
+
+        # log mode: only return weights
+        if return_weights and noisy_future is None:
+            return None, weights
+
+        if noisy_future is None or t is None:
+            raise RuntimeError("MoEDiffuser.forward requires noisy_future and t during sampling/training.")
+
+        noisy_future = self._align_to_CL(noisy_future)  # [B,C,L]
+
+        # run experts
+        expert_outs = []
+        for idx, expert in enumerate(self.experts):
+            out = expert(noisy_future, t, past)
+            if out.dim() != 3:
+                raise RuntimeError(
+                    f"Expert[{idx}]({type(expert).__name__}) returned non-3D output {tuple(out.shape)}; "
+                    f"expected [B,C,L]."
+                )
+            if out.shape[0] != noisy_future.shape[0]:
+                raise RuntimeError(
+                    f"Expert[{idx}]({type(expert).__name__}) batch mismatch: out={tuple(out.shape)} "
+                    f"vs x={tuple(noisy_future.shape)}"
+                )
+            out = self._align_to_CL(out)
+            expert_outs.append(out)
+
+        # [B, E, C, L]
+        expert_outs = torch.stack(expert_outs, dim=1)
+
+        # ✅ per-task combine -> 写回到对应的目标通道
+        final_out = torch.zeros_like(noisy_future)
+
+        # 对每个任务(变量)单独融合专家输出
+        # weights: [B,T,E]
+        # expert_outs[:, :, ch, :]: [B,E,L]
+        for task_i, ch in enumerate(self.target_indices):
+            w = weights[:, task_i, :]                       # [B,E]
+            y = torch.einsum("be,bel->bl", w, expert_outs[:, :, ch, :])  # [B,L]
+            final_out[:, ch, :] = y
+
+        # 非目标通道：随便填一个专家输出（只要你训练时 loss 不算这些通道，它们不会影响）
+        mask = torch.ones(self.num_channels, dtype=torch.bool, device=final_out.device)
+        mask[self.target_indices] = False
+        if mask.any():
+            final_out[:, mask, :] = expert_outs[:, 0, mask, :]
+
+        if return_weights:
+            return final_out, weights
+        return final_out
+
+    def freeze_experts(self):
+        print("🔒 [MoE] 冻结所有专家，开始 MILE 竞择学习...")
+        for p in self.experts.parameters():
+            p.requires_grad = False
+
+    def unfreeze_experts(self):
+        print("🔓 [MoE] 解冻所有专家...")
+        for p in self.experts.parameters():
+            p.requires_grad = True
+
+==================== END OF FILE: network/moe.py ====================
+
+==================== START OF FILE: network/resnet.py ====================
+import torch
+import torch.nn as nn
+import math
+
+
+class SinusoidalPositionEmbeddings(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dim = int(dim)
+
+    def forward(self, time: torch.Tensor) -> torch.Tensor:
+        """
+        time: [B] (int/float都行)
+        return: [B, dim]
+        """
+        if time.dim() != 1:
+            time = time.view(-1)
+
+        device = time.device
+        time = time.float()
+
+        half_dim = self.dim // 2
+        if half_dim <= 0:
+            # dim=1 这种极端情况，直接返回 1 维
+            return time.unsqueeze(1)
+
+        # 标准 sinusoidal
+        denom = max(1, half_dim - 1)
+        embeddings = math.log(10000) / denom
+        embeddings = torch.exp(torch.arange(half_dim, device=device) * -embeddings)
+        embeddings = time[:, None] * embeddings[None, :]
+        embeddings = torch.cat((embeddings.sin(), embeddings.cos()), dim=-1)  # [B, 2*half_dim]
+
+        # 如果 dim 是奇数，补一维
+        if embeddings.shape[1] < self.dim:
+            pad = self.dim - embeddings.shape[1]
+            embeddings = torch.cat([embeddings, embeddings.new_zeros((embeddings.shape[0], pad))], dim=1)
+
+        return embeddings
+
+
+class ResBlock1D(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.block = nn.Sequential(
+            nn.Conv1d(dim, dim, 3, padding=1),
+            nn.SiLU(),
+            nn.Conv1d(dim, dim, 3, padding=1),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x + self.block(x)
+
+
+class ResNetDiffuser(nn.Module):
+    """
+    MoE-compatible ResNet expert.
+
+    Expected (project convention):
+      x    : [B, C, L]  noisy future
+      past : [B, C, L]  condition
+      t    : [B]
+    Return:
+      eps  : [B, C, L]
+    """
+
+    def __init__(self, seq_length: int, input_channels: int, hidden_dim: int = 64, num_blocks: int = 6):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.hidden_dim = int(hidden_dim)
+        self.num_blocks = int(num_blocks)
+
+        # time embedding
+        self.time_mlp = nn.Sequential(
+            SinusoidalPositionEmbeddings(self.hidden_dim),
+            nn.Linear(self.hidden_dim, self.hidden_dim),
+            nn.SiLU(),
+        )
+
+        # input: concat [x, past] along channel => 2C
+        self.input_conv = nn.Conv1d(self.input_channels * 2, self.hidden_dim, kernel_size=1)
+
+        # residual blocks
+        self.blocks = nn.ModuleList([ResBlock1D(self.hidden_dim) for _ in range(self.num_blocks)])
+
+        # output: back to C
+        self.output_conv = nn.Conv1d(self.hidden_dim, self.input_channels, kernel_size=1)
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Ensure [B,C,L]. Accepts:
+          - [C,L] -> [1,C,L]
+          - [B,L,C] -> [B,C,L] (heuristic using configured C/L)
+        """
+        if x.dim() == 2:
+            x = x.unsqueeze(0)  # [C,L] -> [1,C,L]
+
+        if x.dim() != 3:
+            raise RuntimeError(f"ResNetDiffuser expects 3D [B,C,L], got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+
+        # If it looks like [B,L,C] (matches configured L,C), permute
+        if d1 == self.seq_length and d2 == self.input_channels:
+            x = x.permute(0, 2, 1).contiguous()
+
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Align tensor to [B, input_channels, seq_length] via crop/pad.
+        """
+        x = self._ensure_BCL(x)
+        B, C, L = x.shape
+
+        # align channels
+        if C > self.input_channels:
+            x = x[:, : self.input_channels, :]
+        elif C < self.input_channels:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels - C, L))], dim=1)
+
+        # align length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("ResNetDiffuser.forward requires x (noisy future).")
+
+        # align x/past
+        x = self._align_to_CL(x)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past)
+
+        # time embed
+        if t is None:
+            raise RuntimeError("ResNetDiffuser.forward requires t.")
+        if t.dim() != 1:
+            t = t.view(-1)
+        t_emb = self.time_mlp(t).to(dtype=x.dtype, device=x.device).unsqueeze(-1)  # [B,H,1]
+
+        # concat input along channel
+        x_input = torch.cat([x, past], dim=1)  # [B,2C,L]
+        if x_input.shape[1] != self.input_channels * 2:
+            raise RuntimeError(
+                f"Concat channel mismatch: got {x_input.shape[1]}, expected {self.input_channels*2}. "
+                f"x={tuple(x.shape)} past={tuple(past.shape)}"
+            )
+
+        # forward
+        h = self.input_conv(x_input)  # [B,H,L]
+        h = h + t_emb                # broadcast add
+
+        for block in self.blocks:
+            h = block(h)
+
+        out = self.output_conv(h)    # [B,C,L]
+
+        # hard check
+        if out.shape != x.shape:
+            raise RuntimeError(f"ResNetDiffuser output shape {tuple(out.shape)} != expected {tuple(x.shape)}")
+
+        return out
+
+==================== END OF FILE: network/resnet.py ====================
+
+==================== START OF FILE: network/tcn.py ====================
+import torch
+import torch.nn as nn
+import math
+
+
+class SinusoidalPositionEmbeddings(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dim = int(dim)
+
+    def forward(self, time: torch.Tensor) -> torch.Tensor:
+        if time.dim() != 1:
+            time = time.view(-1)
+        time = time.float()
+
+        device = time.device
+        half_dim = self.dim // 2
+        if half_dim <= 0:
+            return time.unsqueeze(1)
+
+        denom = max(1, half_dim - 1)
+        scale = math.log(10000) / denom
+        freqs = torch.exp(torch.arange(half_dim, device=device) * -scale)
+        args = time[:, None] * freqs[None, :]
+        emb = torch.cat([args.sin(), args.cos()], dim=-1)
+
+        if emb.shape[1] < self.dim:
+            emb = torch.cat([emb, emb.new_zeros((emb.shape[0], self.dim - emb.shape[1]))], dim=1)
+        return emb
+
+
+class FiLM(nn.Module):
+    """Feature-wise Linear Modulation: h = h*(1+scale)+shift"""
+    def __init__(self, cond_dim: int, hidden_dim: int):
+        super().__init__()
+        self.to_scale = nn.Linear(cond_dim, hidden_dim)
+        self.to_shift = nn.Linear(cond_dim, hidden_dim)
+
+        # 让初始接近恒等映射（训练更稳）
+        nn.init.zeros_(self.to_scale.weight); nn.init.zeros_(self.to_scale.bias)
+        nn.init.zeros_(self.to_shift.weight); nn.init.zeros_(self.to_shift.bias)
+
+    def forward(self, h: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        # h: [B,H,L], cond: [B,cond_dim]
+        scale = self.to_scale(cond).unsqueeze(-1)  # [B,H,1]
+        shift = self.to_shift(cond).unsqueeze(-1)  # [B,H,1]
+        return h * (1.0 + scale) + shift
+
+
+class TCNResBlock(nn.Module):
+    def __init__(self, hidden_dim: int, dilation: int, cond_dim: int, dropout: float = 0.0):
+        super().__init__()
+        self.conv1 = nn.Conv1d(hidden_dim, hidden_dim, kernel_size=3, padding=dilation, dilation=dilation)
+        self.conv2 = nn.Conv1d(hidden_dim, hidden_dim, kernel_size=3, padding=dilation, dilation=dilation)
+        self.act = nn.SiLU()
+        self.drop = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
+        self.film = FiLM(cond_dim, hidden_dim)
+
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        # x: [B,H,L]
+        h = self.act(self.conv1(x))
+        h = self.film(h, cond)
+        h = self.drop(h)
+        h = self.act(self.conv2(h))
+        return x + h
+
+
+class TCNDiffuser(nn.Module):
+    """
+    TCN Expert (MoE compatible)
+
+    Expected:
+      x    : [B,C,L] noisy future
+      past : [B,C,L] condition
+      t    : [B]
+    Return:
+      eps  : [B,C,L]
+    """
+
+    def __init__(
+        self,
+        seq_length: int,
+        input_channels: int,
+        hidden_dim: int = 128,
+        time_emb_dim: int = 64,
+        num_blocks: int = 8,
+        dilation_cycle: int = 4,
+        dropout: float = 0.0,
+    ):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.hidden_dim = int(hidden_dim)
+
+        # time emb
+        self.time_mlp = nn.Sequential(
+            SinusoidalPositionEmbeddings(time_emb_dim),
+            nn.Linear(time_emb_dim, time_emb_dim),
+            nn.SiLU(),
+        )
+
+        # past summary -> time_emb_dim
+        self.past_proj = nn.Linear(self.input_channels, time_emb_dim)
+
+        # cond = [t_emb, past_emb]
+        self.cond_dim = time_emb_dim * 2
+
+        # input: concat [x, past] -> 2C -> hidden
+        self.in_proj = nn.Conv1d(self.input_channels * 2, self.hidden_dim, kernel_size=1)
+
+        blocks = []
+        for i in range(num_blocks):
+            dilation = 2 ** (i % dilation_cycle)
+            blocks.append(TCNResBlock(self.hidden_dim, dilation=dilation, cond_dim=self.cond_dim, dropout=dropout))
+        self.blocks = nn.ModuleList(blocks)
+
+        self.out_proj = nn.Conv1d(self.hidden_dim, self.input_channels, kernel_size=1)
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        if x.dim() == 2:
+            x = x.unsqueeze(0)
+        if x.dim() != 3:
+            raise RuntimeError(f"TCNDiffuser expects [B,C,L], got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+        # heuristic: [B,L,C] -> [B,C,L]
+        if d1 == self.seq_length and d2 == self.input_channels:
+            x = x.permute(0, 2, 1).contiguous()
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        x = self._ensure_BCL(x)
+        B, C, L = x.shape
+
+        # channels
+        if C > self.input_channels:
+            x = x[:, : self.input_channels, :]
+        elif C < self.input_channels:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels - C, L))], dim=1)
+
+        # length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("TCNDiffuser.forward requires x (noisy future).")
+
+        x = self._align_to_CL(x)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past)
+
+        if t is None:
+            raise RuntimeError("TCNDiffuser.forward requires t.")
+        if t.dim() != 1:
+            t = t.view(-1)
+
+        # condition vector
+        t_emb = self.time_mlp(t)  # [B,Te]
+        past_summary = past.mean(dim=2)      # [B,C]
+        p_emb = self.past_proj(past_summary) # [B,Te]
+        cond = torch.cat([t_emb, p_emb], dim=1)  # [B,2Te]
+
+        # forward
+        x_in = torch.cat([x, past], dim=1)  # [B,2C,L]
+        h = self.in_proj(x_in)              # [B,H,L]
+
+        for blk in self.blocks:
+            h = blk(h, cond)
+
+        out = self.out_proj(h)              # [B,C,L]
+
+        if out.shape != x.shape:
+            raise RuntimeError(f"TCNDiffuser output {tuple(out.shape)} != expected {tuple(x.shape)}")
+        return out
+
+==================== END OF FILE: network/tcn.py ====================
+
+==================== START OF FILE: network/transformer.py ====================
+import torch
+import torch.nn as nn
+import math
+
+
+class SinusoidalPositionEmbeddings(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dim = int(dim)
+
+    def forward(self, time: torch.Tensor) -> torch.Tensor:
+        """
+        time: [B] (int/float都可)
+        return: [B, dim]
+        """
+        if time.dim() != 1:
+            time = time.view(-1)
+        time = time.float()
+
+        device = time.device
+        half_dim = self.dim // 2
+        if half_dim <= 0:
+            return time.unsqueeze(1)
+
+        denom = max(1, half_dim - 1)
+        scale = math.log(10000) / denom
+        freqs = torch.exp(torch.arange(half_dim, device=device) * -scale)  # [half_dim]
+        args = time[:, None] * freqs[None, :]  # [B, half_dim]
+        emb = torch.cat([args.sin(), args.cos()], dim=-1)  # [B, 2*half_dim]
+
+        if emb.shape[1] < self.dim:
+            emb = torch.cat([emb, emb.new_zeros((emb.shape[0], self.dim - emb.shape[1]))], dim=1)
+        return emb
+
+
+class TransformerDiffuser(nn.Module):
+    """
+    MoE-compatible Transformer expert.
+
+    Expected (project convention):
+      x    : [B, C, L]  noisy future
+      past : [B, C, L]  condition
+      t    : [B]
+    Return:
+      eps  : [B, C, L]
+    """
+
+    def __init__(self, seq_length: int, input_channels: int, d_model: int = 128, nhead: int = 4, num_layers: int = 4):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.d_model = int(d_model)
+
+        # input: [B, L, 2C] -> [B, L, d_model]
+        self.input_proj = nn.Linear(self.input_channels * 2, self.d_model)
+
+        # time embedding: [B] -> [B, d_model]
+        self.time_mlp = nn.Sequential(
+            SinusoidalPositionEmbeddings(self.d_model),
+            nn.Linear(self.d_model, self.d_model),
+            nn.SiLU(),
+            nn.Linear(self.d_model, self.d_model),
+        )
+
+        encoder_layer = nn.TransformerEncoderLayer(d_model=self.d_model, nhead=nhead, batch_first=True)
+        self.transformer = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+
+        # output: [B, L, d_model] -> [B, L, C]
+        self.output_proj = nn.Linear(self.d_model, self.input_channels)
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Ensure [B,C,L]. Accept:
+          - [C,L] -> [1,C,L]
+          - [B,L,C] -> [B,C,L] (heuristic using configured L,C)
+        """
+        if x.dim() == 2:
+            x = x.unsqueeze(0)
+
+        if x.dim() != 3:
+            raise RuntimeError(f"TransformerDiffuser expects 3D [B,C,L], got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+        if d1 == self.seq_length and d2 == self.input_channels:
+            x = x.permute(0, 2, 1).contiguous()  # [B,L,C] -> [B,C,L]
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Align to [B, input_channels, seq_length] via crop/pad.
+        """
+        x = self._ensure_BCL(x)
+        B, C, L = x.shape
+
+        # channels
+        if C > self.input_channels:
+            x = x[:, : self.input_channels, :]
+        elif C < self.input_channels:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels - C, L))], dim=1)
+
+        # length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("TransformerDiffuser.forward requires x (noisy future).")
+
+        x = self._align_to_CL(x)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past)
+
+        if t is None:
+            raise RuntimeError("TransformerDiffuser.forward requires t.")
+        if t.dim() != 1:
+            t = t.view(-1)
+
+        # concat [B,2C,L]
+        x_input = torch.cat([x, past], dim=1)
+        if x_input.shape[1] != self.input_channels * 2:
+            raise RuntimeError(
+                f"Concat channel mismatch: got {x_input.shape[1]}, expected {self.input_channels*2}. "
+                f"x={tuple(x.shape)} past={tuple(past.shape)}"
+            )
+
+        # [B,2C,L] -> [B,L,2C]
+        x_input = x_input.permute(0, 2, 1).contiguous()
+
+        # input proj
+        x_emb = self.input_proj(x_input)  # [B,L,d_model]
+
+        # time emb: [B,d_model] -> [B,1,d_model]
+        t_emb = self.time_mlp(t).to(dtype=x_emb.dtype, device=x_emb.device).unsqueeze(1)
+        x_emb = x_emb + t_emb
+
+        out = self.transformer(x_emb)  # [B,L,d_model]
+        out = self.output_proj(out)    # [B,L,C]
+
+        out = out.permute(0, 2, 1).contiguous()  # [B,C,L]
+
+        # hard check
+        if out.shape != x.shape:
+            raise RuntimeError(f"TransformerDiffuser output shape {tuple(out.shape)} != expected {tuple(x.shape)}")
+
+        return out
+
+==================== END OF FILE: network/transformer.py ====================
+
+==================== START OF FILE: network/u_net.py ====================
+import torch
+import torch.nn as nn
+import math
+
+
+class SinusoidalPositionEmbeddings(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dim = int(dim)
+
+    def forward(self, time: torch.Tensor) -> torch.Tensor:
+        """
+        time: [B] (int/float都可)
+        return: [B, dim]
+        """
+        if time.dim() != 1:
+            time = time.view(-1)
+        time = time.float()
+
+        device = time.device
+        half_dim = self.dim // 2
+        if half_dim <= 0:
+            return time.unsqueeze(1)
+
+        denom = max(1, half_dim - 1)
+        scale = math.log(10000) / denom
+        freqs = torch.exp(torch.arange(half_dim, device=device) * -scale)  # [half_dim]
+        args = time[:, None] * freqs[None, :]  # [B, half_dim]
+        emb = torch.cat((args.sin(), args.cos()), dim=-1)  # [B, 2*half_dim]
+
+        if emb.shape[1] < self.dim:
+            emb = torch.cat([emb, emb.new_zeros((emb.shape[0], self.dim - emb.shape[1]))], dim=1)
+        return emb
+
+
+class Block1D(nn.Module):
+    def __init__(self, in_channels: int, out_channels: int, time_emb_dim: int, use_bn: bool = True):
+        super().__init__()
+        self.time_mlp = nn.Linear(time_emb_dim, out_channels)
+        self.conv1 = nn.Conv1d(in_channels, out_channels, kernel_size=3, padding=1)
+        self.conv2 = nn.Conv1d(out_channels, out_channels, kernel_size=3, padding=1)
+        self.act = nn.SiLU()
+
+        # BN 在 batch 很小会抖；你想更稳可改 GroupNorm
+        self.norm = nn.BatchNorm1d(out_channels) if use_bn else nn.Identity()
+
+    def forward(self, x: torch.Tensor, t_emb: torch.Tensor) -> torch.Tensor:
+        """
+        x:     [B, Cin, L]
+        t_emb: [B, T]  (time embedding)
+        """
+        h = self.act(self.conv1(x))
+        time_bias = self.act(self.time_mlp(t_emb)).unsqueeze(-1)  # [B, Cout, 1]
+        h = h + time_bias
+        h = self.conv2(h)
+        h = self.act(self.norm(h))
+        return h
+
+
+class TimeSeriesDiffuser(nn.Module):
+    """
+    U-Net style 1D expert (MoE compatible)
+    Expected:
+      x    : [B,C,L]
+      past : [B,C,L]
+      t    : [B]
+    Return:
+      eps  : [B,C,L]
+    """
+
+    def __init__(self, seq_length: int, input_channels: int, hidden_dim: int = 64, time_emb_dim: int = 32):
+        super().__init__()
+        self.seq_length = int(seq_length)
+        self.input_channels = int(input_channels)
+        self.hidden_dim = int(hidden_dim)
+        self.time_emb_dim = int(time_emb_dim)
+
+        in_ch = self.input_channels * 2  # concat [x, past]
+        out_ch = self.input_channels
+
+        self.time_mlp = nn.Sequential(
+            SinusoidalPositionEmbeddings(self.time_emb_dim),
+            nn.Linear(self.time_emb_dim, self.time_emb_dim),
+            nn.SiLU(),
+        )
+
+        self.down1 = Block1D(in_ch, self.hidden_dim, self.time_emb_dim)
+        self.mid = Block1D(self.hidden_dim, self.hidden_dim, self.time_emb_dim)
+        self.up1 = Block1D(self.hidden_dim, self.hidden_dim, self.time_emb_dim)
+
+        self.final = nn.Conv1d(self.hidden_dim, out_ch, kernel_size=1)
+
+    def _ensure_BCL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Ensure [B,C,L]. Accept:
+          - [C,L] -> [1,C,L]
+          - [B,L,C] -> [B,C,L] (heuristic with configured L,C)
+        """
+        if x.dim() == 2:
+            x = x.unsqueeze(0)
+        if x.dim() != 3:
+            raise RuntimeError(f"TimeSeriesDiffuser expects 3D [B,C,L], got {tuple(x.shape)}")
+
+        B, d1, d2 = x.shape
+        if d1 == self.seq_length and d2 == self.input_channels:
+            x = x.permute(0, 2, 1).contiguous()  # [B,L,C] -> [B,C,L]
+        return x
+
+    def _align_to_CL(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        Align to [B, input_channels, seq_length] via crop/pad
+        """
+        x = self._ensure_BCL(x)
+        B, C, L = x.shape
+
+        # channels
+        if C > self.input_channels:
+            x = x[:, : self.input_channels, :]
+        elif C < self.input_channels:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels - C, L))], dim=1)
+
+        # length
+        if L > self.seq_length:
+            x = x[:, :, : self.seq_length]
+        elif L < self.seq_length:
+            x = torch.cat([x, x.new_zeros((B, self.input_channels, self.seq_length - L))], dim=2)
+
+        return x.contiguous()
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor, past: torch.Tensor | None = None) -> torch.Tensor:
+        if x is None:
+            raise RuntimeError("TimeSeriesDiffuser.forward requires x (noisy future).")
+
+        x = self._align_to_CL(x)
+
+        if past is None:
+            past = x.new_zeros(x.shape)
+        else:
+            past = self._align_to_CL(past)
+
+        if t is None:
+            raise RuntimeError("TimeSeriesDiffuser.forward requires t.")
+        if t.dim() != 1:
+            t = t.view(-1)
+
+        t_emb = self.time_mlp(t)  # [B, T]
+
+        x_input = torch.cat([x, past], dim=1)  # [B, 2C, L]
+        if x_input.shape[1] != self.input_channels * 2:
+            raise RuntimeError(
+                f"Concat channel mismatch: got {x_input.shape[1]}, expected {self.input_channels*2}. "
+                f"x={tuple(x.shape)} past={tuple(past.shape)}"
+            )
+
+        x1 = self.down1(x_input, t_emb)     # [B,H,L]
+        xmid = self.mid(x1, t_emb)          # [B,H,L]
+        xup = self.up1(xmid + x1, t_emb)    # [B,H,L]
+        out = self.final(xup)               # [B,C,L]
+
+        if out.shape != x.shape:
+            raise RuntimeError(f"TimeSeriesDiffuser output shape {tuple(out.shape)} != expected {tuple(x.shape)}")
+        return out
+
+==================== END OF FILE: network/u_net.py ====================
+
+==================== START OF FILE: utils/metrics.py ====================
+import numpy as np
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+
+class MetricsCalculator:
+    @staticmethod
+    def compute(y_true, y_pred):
+        """
+        输入:
+            y_true: 真实值 (numpy array 或 list), 形状可以是 (N, 1) 或 (N,)
+            y_pred: 预测值 (numpy array 或 list)
+        输出:
+            字典: {'MAE': float, 'RMSE': float, 'MAPE': float, 'R2': float}
+        """
+        # 1. 确保输入是 numpy 数组并展平
+        y_true = np.array(y_true).flatten()
+        y_pred = np.array(y_pred).flatten()
+        
+        # 2. 计算基础指标
+        mae = mean_absolute_error(y_true, y_pred)
+        rmse = np.sqrt(mean_squared_error(y_true, y_pred))
+        r2 = r2_score(y_true, y_pred)
+        
+        # 3. 计算 MAPE (Mean Absolute Percentage Error)
+        # ⚠️ 注意: 如果真实值有 0，MAPE 会爆炸。这里加个极小值 epsilon 防止除零
+        epsilon = 1e-10 
+        # 逻辑: abs((真 - 假) / 真) * 100%
+        mape = np.mean(np.abs((y_true - y_pred) / (y_true + epsilon))) * 100
+        
+        return {
+            "MAE": mae,
+            "RMSE": rmse,
+            "MAPE": mape,  # 结果是百分比，例如 2.5 代表 2.5%
+            "R2": r2       # 越接近 1 越好，负数代表模型比瞎猜还烂
+        }
+==================== END OF FILE: utils/metrics.py ====================
+
+==================== START OF FILE: utils/scheduler.py ====================
+import torch
+
+
+class DDPMScheduler:
+    def __init__(self, num_timesteps=1000, beta_start=1e-4, beta_end=0.02, device="cpu"):
+        self.num_timesteps = int(num_timesteps)
+        self.device = torch.device(device)
+
+        # betas / alphas
+        self.betas = torch.linspace(beta_start, beta_end, self.num_timesteps, device=self.device)
+        self.alphas = 1.0 - self.betas
+        self.alphas_cumprod = torch.cumprod(self.alphas, dim=0)
+        self.alphas_cumprod_prev = torch.cat(
+            [torch.tensor([1.0], device=self.device), self.alphas_cumprod[:-1]], dim=0
+        )
+
+        # useful caches
+        self.sqrt_alphas_cumprod = torch.sqrt(self.alphas_cumprod)
+        self.sqrt_one_minus_alphas_cumprod = torch.sqrt(1.0 - self.alphas_cumprod)
+        self.sqrt_recip_alphas = torch.sqrt(1.0 / self.alphas)
+
+        # posterior variance for p(x_{t-1} | x_t, x_0)
+        self.posterior_variance = (
+            self.betas * (1.0 - self.alphas_cumprod_prev) / (1.0 - self.alphas_cumprod)
+        ).clamp(min=1e-20)
+
+    def _to_device(self, x: torch.Tensor) -> torch.Tensor:
+        return x.to(self.device)
+
+    def _ensure_BCL(self, condition: torch.Tensor) -> torch.Tensor:
+        """
+        Ensure condition is [B, C, L].
+        Supports:
+          - [B, C, L]  (channels-first)
+          - [B, L, C]  (channels-last)  -> permute
+        """
+        if condition.dim() != 3:
+            raise RuntimeError(f"condition should be 3D, got {tuple(condition.shape)}")
+
+        B, d1, d2 = condition.shape
+
+        # Heuristic:
+        # If d1 is small-ish (<= 512) and d2 is typical seq_len (>= d1 often), ambiguous.
+        # We use: if d1 looks like channels (usually <= 512) and d2 looks like length (usually >= 8),
+        # assume already [B,C,L]. Otherwise treat as [B,L,C].
+        # Better: detect based on your dataset convention (you use [B,C,L]).
+        # We'll choose a safer approach:
+        # - If d1 <= 512 and d2 > 1: treat as [B,C,L]
+        # - Else: treat as [B,L,C]
+        # If your channels could be huge, adjust this.
+        if d1 <= 512 and d2 > 1:
+            return condition  # [B,C,L]
+        else:
+            return condition.permute(0, 2, 1).contiguous()  # [B,L,C] -> [B,C,L]
+
+    def add_noise(self, original_samples: torch.Tensor, noise: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+        """
+        Forward diffusion q(x_t | x_0)
+        original_samples: [B, C, L]
+        noise:            [B, C, L]
+        t:                [B] int64
+        """
+        original_samples = self._to_device(original_samples)
+        noise = self._to_device(noise)
+        t = t.to(self.device)
+
+        # broadcast to [B,1,1]
+        s1 = self.sqrt_alphas_cumprod[t].view(-1, 1, 1)
+        s2 = self.sqrt_one_minus_alphas_cumprod[t].view(-1, 1, 1)
+        return s1 * original_samples + s2 * noise
+
+    @torch.no_grad()
+    def sample(
+        self,
+        model,
+        condition: torch.Tensor,
+        seq_len: int | None = None,
+        strict_seq_len: bool = False,
+        debug: bool = False,
+    ) -> torch.Tensor:
+        """
+        Reverse diffusion sampling p(x_0 | condition)
+        condition: [B,C,L] (preferred) or [B,L,C] (auto handled)
+        returns:   [B,C,L]
+        """
+        condition = self._to_device(condition)
+        condition = self._ensure_BCL(condition)  # -> [B,C,L]
+
+        B, C, Lc = condition.shape
+
+        if seq_len is None:
+            seq_len = Lc
+        else:
+            seq_len = int(seq_len)
+            if seq_len != Lc:
+                if strict_seq_len:
+                    raise RuntimeError(
+                        f"seq_len({seq_len}) != condition_len({Lc}). condition shape={tuple(condition.shape)}"
+                    )
+                # auto align
+                if debug:
+                    print(f"[DDPMScheduler] seq_len({seq_len}) != condition_len({Lc}), auto set seq_len={Lc}")
+                seq_len = Lc
+
+        # init from pure noise: must match channels!
+        x_t = torch.randn(B, C, seq_len, device=self.device)
+
+        if debug:
+            print(f"[DDPMScheduler] start sampling: condition={tuple(condition.shape)} x_t={tuple(x_t.shape)}")
+
+        for t in reversed(range(self.num_timesteps)):
+            t_tensor = torch.full((B,), t, device=self.device, dtype=torch.long)
+
+            predicted_noise = model(x_t, t_tensor, condition)
+
+            if predicted_noise.shape != x_t.shape:
+                raise RuntimeError(
+                    f"predicted_noise shape {tuple(predicted_noise.shape)} != x_t shape {tuple(x_t.shape)}. "
+                    f"Expected model(x_t,t,condition) to return same shape as x_t."
+                )
+
+            # DDPM mean
+            beta_t = self.betas[t]
+            sqrt_one_minus_acp_t = self.sqrt_one_minus_alphas_cumprod[t]
+            sqrt_recip_alpha_t = self.sqrt_recip_alphas[t]
+
+            # x0_pred = (x_t - sqrt(1-a_bar)*eps) / sqrt(a_bar)  (not strictly needed here)
+            # mean = 1/sqrt(alpha_t) * (x_t - beta_t/sqrt(1-a_bar_t) * eps)
+            mean = sqrt_recip_alpha_t * (x_t - (beta_t / sqrt_one_minus_acp_t) * predicted_noise)
+
+            if t > 0:
+                # posterior variance
+                var = self.posterior_variance[t]
+                noise = torch.randn_like(x_t)
+                x_t = mean + torch.sqrt(var) * noise
+            else:
+                x_t = mean
+
+        return x_t
+
+==================== END OF FILE: utils/scheduler.py ====================
+
+==================== START OF FILE: utils/selector.py ====================
+import os
+import sys
+import importlib
+import inspect
+import torch.nn as nn
+from torch.utils.data import Dataset
+
+
+# ==========================================
+# 1. 扫描并选择 数据集 (Dataset)
+# ==========================================
+def scan_datasets(data_dir="datasets"):
+    """扫描 datasets 目录下所有继承自 Dataset 的类"""
+    available_datasets = []
+    
+    # 检查目录
+    if not os.path.exists(data_dir):
+        print(f"Error: Directory '{data_dir}' not found.")
+        return []
+
+    # 遍历文件
+    for filename in os.listdir(data_dir):
+        if filename.endswith(".py") and filename != "__init__.py":
+            module_name = f"{data_dir}.{filename[:-3]}"
+            try:
+                module = importlib.import_module(module_name)
+                # 检查类
+                for name, obj in inspect.getmembers(module, inspect.isclass):
+                    # 必须是 Dataset 子类，且定义在当前文件中
+                    if issubclass(obj, Dataset) and obj.__module__ == module_name:
+                        available_datasets.append({
+                            "name": name,
+                            "class": obj,
+                            "file": filename
+                        })
+            except Exception as e:
+                print(f"Skipping dataset {filename}: {e}")
+    return available_datasets
+
+def select_dataset():
+    """交互式选择数据集"""
+    print("\n" + "="*40)
+    print("   1. 📂 Scanning Datasets (扫描数据集)...")
+    print("="*40)
+    
+    datasets = scan_datasets("datasets")
+    
+    if not datasets:
+        print("No datasets found!")
+        sys.exit(1)
+
+    for idx, d in enumerate(datasets):
+        print(f" [{idx+1}] {d['name']}  (in {d['file']})")
+    
+    while True:
+        try:
+            choice = input("\n👉 Select a DATASET number: ")
+            idx = int(choice) - 1
+            if 0 <= idx < len(datasets):
+                selected = datasets[idx]
+                print(f"✅ Selected Dataset: {selected['name']}")
+                return selected['class'], selected['name']
+            else:
+                print("Invalid number.")
+        except ValueError:
+            print("Please enter a number.")
+
+# ==========================================
+# 2. 扫描并选择 模型 (Network)
+# ==========================================
+def scan_models(model_dir="network"):
+    """扫描 network 目录下所有继承自 nn.Module 的类"""
+    available_models = []
+    
+    if not os.path.exists(model_dir):
+        print(f"Error: Directory '{model_dir}' not found.")
+        return []
+
+    for filename in os.listdir(model_dir):
+        if filename.endswith(".py") and filename != "__init__.py":
+            module_name = f"{model_dir}.{filename[:-3]}"
+            try:
+                module = importlib.import_module(module_name)
+                for name, obj in inspect.getmembers(module, inspect.isclass):
+                    # 必须是 nn.Module 子类，定义在当前文件
+                    if issubclass(obj, nn.Module) and obj.__module__ == module_name:
+                        # 排除辅助类 (Block, Embedding)
+                        if "Block" not in name and "Embedding" not in name:
+                            available_models.append({
+                                "name": name,
+                                "class": obj,
+                                "file": filename
+                            })
+            except Exception as e:
+                print(f"Skipping model {filename}: {e}")
+    return available_models
+
+def select_model(seq_len, device):
+    """交互式选择模型并实例化"""
+    print("\n" + "="*40)
+    print("   2. 🧠 Scanning Networks (扫描神经网络)...")
+    print("="*40)
+    
+    models = scan_models("network")
+    
+    if not models:
+        print("No models found!")
+        sys.exit(1)
+
+    for idx, m in enumerate(models):
+        print(f" [{idx+1}] {m['name']}  (in {m['file']})")
+    
+    while True:
+        try:
+            choice = input("\n👉 Select a NETWORK number: ")
+            idx = int(choice) - 1
+            if 0 <= idx < len(models):
+                selected = models[idx]
+                print(f"✅ Selected Network: {selected['name']}")
+                # 直接实例化并返回
+                return selected['class'](seq_length=seq_len).to(device), selected['name']
+            else:
+                print("Invalid number.")
+        except ValueError:
+            print("Please enter a number.")
+
+# ==========================================
+# 3. 扫描并选择 CSV 文件 (新增功能)
+# ==========================================
+def select_csv_file(csv_dir="csv_data"):
+    print("\n" + "-"*40)
+    print("   📂 Scanning CSV files (扫描 CSV 文件)...")
+    print("-"*40)
+    
+    # 1. 如果目录不存在，创建并报错停止
+    if not os.path.exists(csv_dir):
+        os.makedirs(csv_dir)
+        print(f"⚠️  已自动创建文件夹: {csv_dir}")
+        print(f"❌  请将你的 .csv 文件放入 '{csv_dir}' 文件夹后，重新运行程序！")
+        sys.exit(1) # <--- 强制退出
+
+    csv_files = [f for f in os.listdir(csv_dir) if f.endswith('.csv')]
+    
+    # 2. 如果目录存在但没有文件，报错停止
+    if not csv_files:
+        print(f"⚠️  '{csv_dir}' 文件夹是空的！")
+        print(f"❌  请放入 .csv 文件后重新运行。")
+        sys.exit(1) # <--- 强制退出
+
+    # 3. 过滤出 csv 文件
+    csv_files = [f for f in os.listdir(csv_dir) if f.endswith('.csv')]
+    
+    if not csv_files:
+        print(f"⚠️  No .csv files found in '{csv_dir}'!")
+        print("Please add some CSV files and try again.")
+        sys.exit(1)
+
+    # 4. 列出文件
+    for idx, f in enumerate(csv_files):
+        print(f" [{idx+1}] {f}")
+    
+    # 5. 交互选择
+    while True:
+        try:
+            choice = input("\n👉 Select a CSV file number: ")
+            idx = int(choice) - 1
+            if 0 <= idx < len(csv_files):
+                selected_file = csv_files[idx]
+                full_path = os.path.join(csv_dir, selected_file)
+                print(f"✅ Selected Data File: {selected_file}")
+                return full_path
+            else:
+                print("Invalid number.")
+        except ValueError:
+            print("Please enter a number.")
+==================== END OF FILE: utils/selector.py ====================
+
+==================== START OF FILE: utils/visualizer.py ====================
+# utils/visualizer.py
+import os
+import re
+import numpy as np
+import matplotlib.pyplot as plt
+
+
+def _to_numpy(x):
+    """torch/tensor -> numpy"""
+    try:
+        import torch
+        if isinstance(x, torch.Tensor):
+            return x.detach().cpu().numpy()
+    except Exception:
+        pass
+    return np.asarray(x)
+
+
+def _ensure_lc(x, name="x"):
+    """
+    统一成 [L, C] 的 numpy
+    支持输入:
+      - [L]
+      - [L, C]
+      - [C, L]
+      - [B, C, L] / [B, L, C] (会取 B=0)
+    """
+    x = _to_numpy(x)
+
+    if x.ndim == 1:
+        return x.reshape(-1, 1)
+
+    if x.ndim == 3:
+        x = x[0]  # pick batch=0
+        if x.ndim != 2:
+            raise ValueError(f"{name}: expect after batch pick 2D, got {x.shape}")
+
+    if x.ndim != 2:
+        raise ValueError(f"{name}: expect 1D/2D/3D, got {x.shape}")
+
+    # heuristic: [C,L] -> [L,C]
+    if x.shape[0] <= 32 and x.shape[1] > x.shape[0]:
+        x = x.T
+
+    return x  # [L,C]
+
+
+def _sanitize_filename(s: str) -> str:
+    s = str(s)
+    s = s.strip().replace(" ", "_")
+    s = re.sub(r"[^a-zA-Z0-9_\-\.]+", "", s)
+    return s[:80] if len(s) > 80 else s
+
+
+def _is_datetime_like(arr) -> bool:
+    try:
+        a = np.asarray(arr)
+        return np.issubdtype(a.dtype, np.datetime64)
+    except Exception:
+        return False
+
+
+def _default_channel_pool(dataset, C: int, use_target_only: bool):
+    """
+    默认通道池：
+    - 如果 dataset 有 target_indices 且 use_target_only=True -> 用 target_indices
+    - 否则 -> range(C)
+    """
+    if use_target_only and dataset is not None and hasattr(dataset, "target_indices"):
+        idxs = list(getattr(dataset, "target_indices") or [])
+        idxs = [i for i in idxs if 0 <= i < C]
+        if len(idxs) > 0:
+            return idxs
+    return list(range(C))
+
+
+def _get_channel_name(dataset, c: int, prefer_target: bool = True):
+    """
+    给通道一个可读名字：
+    - 优先：target_cols 对应的 feature_cols index
+    - 其次：feature_cols[c]
+    - 否则：ch{c}
+    """
+    if dataset is None:
+        return f"ch{c}"
+
+    feat_cols = getattr(dataset, "feature_cols", None)
+    if isinstance(feat_cols, (list, tuple)) and 0 <= c < len(feat_cols):
+        name = feat_cols[c]
+    else:
+        name = f"ch{c}"
+
+    if prefer_target and hasattr(dataset, "target_cols") and hasattr(dataset, "target_indices"):
+        t_cols = getattr(dataset, "target_cols", None)
+        t_idxs = getattr(dataset, "target_indices", None)
+        if isinstance(t_cols, (list, tuple)) and isinstance(t_idxs, (list, tuple)):
+            for ti, tc in zip(t_idxs, t_cols):
+                if ti == c:
+                    return str(tc)
+
+    return str(name)
+
+
+def save_prediction_plot(
+    history,
+    true_future,
+    pred_future,
+    epoch,
+    save_dir,
+    channel_indices=None,
+    max_channels=None,      # ✅ None=自动（目标变量全画）
+    dataset=None,
+    sample_idx=None,
+    use_target_only=True,
+    dpi=150,
+):
+    """
+    兼容单变量/多变量的画图函数。
+    - history / true_future / pred_future 最终都会被规整成 [L,C]
+    - 若提供 dataset + sample_idx 且 dataset.get_time_window 存在：横轴用真实时间
+    - 若 dataset 有 target_indices 且 use_target_only=True：默认只画 target 通道池
+    """
+    os.makedirs(save_dir, exist_ok=True)
+
+    hist = _ensure_lc(history, "history")          # [Lh,C]
+    true = _ensure_lc(true_future, "true_future")  # [Lf,C]
+    pred = _ensure_lc(pred_future, "pred_future")  # [Lf,C]
+
+    Lh, Ch = hist.shape
+    Lt, Ct = true.shape
+    Lp, Cp = pred.shape
+
+    if Ct != Cp:
+        raise RuntimeError(f"true/pred channel mismatch: true={true.shape}, pred={pred.shape}")
+
+    C = Ct
+    if Ch != C:
+        C = min(Ch, Ct, Cp)
+
+    # === 1) 选择要画的通道 ===
+    pool = _default_channel_pool(dataset, C, use_target_only=use_target_only)
+
+    # max_channels=None -> 自动画完 pool（目标变量全画）
+    if max_channels is None:
+        max_channels = len(pool) if len(pool) > 0 else C
+    else:
+        max_channels = int(max_channels)
+
+    if channel_indices is None:
+        if len(pool) == 0:
+            pool = list(range(C))
+        channel_indices = pool[:max_channels]
+    else:
+        channel_indices = [int(c) for c in channel_indices if 0 <= int(c) < C]
+        if len(channel_indices) == 0:
+            channel_indices = pool[:max_channels] if len(pool) else [0]
+        else:
+            channel_indices = channel_indices[:max_channels]
+
+    # === 2) 时间轴：优先用真实时间 ===
+    time_past = np.arange(0, Lh)
+    time_future = np.arange(Lh, Lh + Lt)
+    if dataset is not None and sample_idx is not None and hasattr(dataset, "get_time_window"):
+        try:
+            t_past, t_fut = dataset.get_time_window(sample_idx)
+            if len(t_past) == Lh and len(t_fut) == Lt:
+                time_past = np.asarray(t_past)
+                time_future = np.asarray(t_fut)
+        except Exception:
+            pass
+
+    # === 3) 作图：每个通道一张（清晰）===
+    saved_paths = []
+    for c in channel_indices:
+        var_name = _get_channel_name(dataset, c, prefer_target=True)
+        tag = f"{epoch}"
+        safe_var = _sanitize_filename(var_name)
+
+        fig = plt.figure(figsize=(11, 4))
+        ax = fig.add_subplot(111)
+
+        ax.plot(time_past, hist[:Lh, c], label="History")
+        ax.plot(time_future, true[:Lt, c], label="Ground Truth", linestyle="--")
+        ax.plot(time_future, pred[:Lt, c], label="Prediction")
+
+        ax.set_title(f"Forecast | {tag} | {var_name}")
+        ax.set_xlabel("time" if _is_datetime_like(time_past) else "time index")
+        ax.set_ylabel("value")
+        ax.grid(True, alpha=0.3)
+        ax.legend()
+        fig.tight_layout()
+
+        # datetime 横轴更友好
+        if _is_datetime_like(time_past):
+            fig.autofmt_xdate(rotation=30)
+
+        fname = f"pred_{_sanitize_filename(tag)}_{safe_var}.png"
+        save_path = os.path.join(save_dir, fname)
+        fig.savefig(save_path, dpi=dpi)
+        plt.close(fig)
+        saved_paths.append(save_path)
+
+    print(f"   Plots saved to: {save_dir} (tag={epoch}, channels={channel_indices})")
+    return saved_paths
+
+==================== END OF FILE: utils/visualizer.py ====================
